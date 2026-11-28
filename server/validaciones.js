@@ -1,16 +1,18 @@
 // ═══════════════════════════════════════════════════════════════════
 // ÍNDICE DEL ARCHIVO — funciones y secciones (línea exacta)
 // ═══════════════════════════════════════════════════════════════════
-//   esFechaIsoValida(valor)           → L38
-//   errorFecha(valor)                 → L63
-//   esHoraValida(valor)               → L71
-//   errorHora(valor)                  → L82
-//   PASSWORD_MIN / PASSWORD_MAX_BYTES → L96
-//   errorPassword(valor)              → L99
-//   esIdValido(valor)                 → L114
-//   errorId(valor)                    → L127
-//   errorTelefono(valor)              → L139
-//   module.exports                    → L150
+//   esFechaIsoValida(valor)           → L41
+//   errorFecha(valor)                 → L66
+//   esHoraValida(valor)               → L74
+//   errorHora(valor)                  → L85
+//   PASSWORD_MIN / PASSWORD_MAX_BYTES → L99
+//   errorPassword(valor)              → L102
+//   esIdValido(valor)                 → L117
+//   errorId(valor)                    → L131
+//   errorTexto(valor, max, etiqueta)  → L137
+//   errorTelefono(valor)              → L155
+//   EMAIL_MAX                         → L170
+//   module.exports                    → L173
 // ═══════════════════════════════════════════════════════════════════
 //  validaciones.js — VALIDACIONES DE ENTRADA COMPARTIDAS
 //  ═══════════════════════════════════════════════════════════════════
@@ -113,19 +115,33 @@ const errorPassword = (valor) => {
 // NaN que se pasa a .input(..., sql.Int, NaN) llega a la base como NULL, que en
 // una FK da un error 500 incomprensible en vez de un 404.
 const esIdValido = (valor) => {
-    // Number() convierte "3" (id de la URL) y 3 (id del body) a lo mismo, así
-    // el mismo helper sirve para los dos orígenes. Ojo con los casos borde que
-    // Number acepta: "" da 0 y [] da 0 — por eso el `n > 0`, que además deja
-    // afuera 0 y negativos (los ids de SQL arrancan en 1). isInteger corta los
-    // NaN de Number("3abc") y los decimales como 3.5.
-    const n = Number(valor);
-    return Number.isInteger(n) && n > 0;
+    // Un id es un entero positivo. Se acepta el string de la URL ("3") y el
+    // número del body (3), pero NO las formas que Number() coerciona: "1e2",
+    // "0x10", " 3 ", [3] o true. Ese tipo de valor llegaba tal cual a sql.Int
+    // y terminaba en un 500 de SQL en vez de un 400 con mensaje claro.
+    if (typeof valor === "number") return Number.isSafeInteger(valor) && valor > 0;
+    if (typeof valor !== "string" || !/^[0-9]+$/.test(valor.trim())) return false;
+    const n = Number(valor.trim());
+    return Number.isSafeInteger(n) && n > 0;
 };
 
 // OJO: acá se llama esIdValido (con -o) y no esIdValida. Con el typo,
 // errorId() tiraba ReferenceError en cada llamada: /turnos/disponibles con un
 // idProfesional inválido respondía 500 por una excepción, no por el dato malo.
 const errorId = (valor) => (esIdValido(valor) ? null : "El identificador no es válido.");
+
+// ── Textos ───────────────────────────────────────────────
+// Los nombres y apellidos van a VARCHAR(100) / VARCHAR(150). Sin tope, un
+// string largo revienta la query con error 2628 y la API responde 500 en vez
+// de un 400 que diga qué campo está mal. `opcional` permite el vacío.
+const errorTexto = (valor, max, etiqueta, { opcional = false } = {}) => {
+    if (valor == null || (typeof valor === "string" && valor.trim() === "")) {
+        return opcional ? null : `${etiqueta} es obligatorio.`;
+    }
+    if (typeof valor !== "string") return `${etiqueta} debe ser texto.`;
+    if (valor.trim().length > max) return `${etiqueta} no puede superar los ${max} caracteres.`;
+    return null;
+};
 
 // ── Teléfonos ────────────────────────────────────────────
 //
@@ -137,20 +153,29 @@ const TELEFONO_MIN = 6;
 const TELEFONO_MAX = 20;
 
 const errorTelefono = (valor) => {
-    if (valor == null || String(valor).trim() === "") return null;
-    const tel = String(valor).trim();
+    if (valor == null || valor === "") return null;
+    // Solo string: un número JSON no es un teléfono (podría venir con
+    // notación científica o perder ceros a la izquierda al parsearse).
+    if (typeof valor !== "string") {
+        return `El teléfono debe contener solo números (entre ${TELEFONO_MIN} y ${TELEFONO_MAX} dígitos).`;
+    }
+    const tel = valor.trim();
     return new RegExp(`^[0-9]{${TELEFONO_MIN},${TELEFONO_MAX}}$`).test(tel)
         ? null
         : `El teléfono debe contener solo números (entre ${TELEFONO_MIN} y ${TELEFONO_MAX} dígitos).`;
 };
 
-// Solo se exportan los "error*": los booleanos (esFechaIsoValida, esHoraValida,
-// esIdValido) y las constantes (PASSWORD_MIN, TELEFONO_MIN, TELEFONO_MAX) se
-// usan únicamente dentro de este archivo; las rutas importan los mensajes listos.
+// Ancho de Cliente.email / Profesional.email en la BD. La regex por sí sola
+// deja pasar emails de 300 caracteres y SQL los rechaza con un 500.
+const EMAIL_MAX = 150;
+
+// Solo se exportan los validadores y las constantes que usan las rutas.
 module.exports = {
     errorFecha,
     errorHora,
     errorPassword,
     errorId,
+    errorTexto,
     errorTelefono,
+    EMAIL_MAX,
 };

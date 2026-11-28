@@ -1,11 +1,11 @@
 // ═══════════════════════════════════════════════════════════════════
 // ÍNDICE DEL ARCHIVO — funciones y secciones (línea exacta)
 // ═══════════════════════════════════════════════════════════════════
-//   IniciarSesion() / banderas         → L41
-//   títulos / verClave / render        → L47/57/68
-//   Formulario registro                → L94
-//   Formulario recuperar / restablecer → L114/126
-//   Formulario login                   → L140
+//   IniciarSesion() / banderas         → L43
+//   títulos / verClave / render        → L49/59/70
+//   Formulario registro                → L96
+//   Formulario recuperar / restablecer → L127/139
+//   Formulario login / botón Google    → L153/176
 // ═══════════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════════
 // PANTALLA DE INICIO DE SESIÓN / REGISTRO / RECUPERACIÓN
@@ -25,20 +25,21 @@
 // en App.jsx. La pantalla 'restablecer' se abre sola cuando la URL trae
 // ?reset=<token> (el link que llega por mail).
 //
-// ingresarConGoogle es un MOCK (no hay OAuth real): no crea sesión ni token,
-// solo muestra un aviso de que el acceso todavía no está habilitado.
+// ingresarConGoogle: BotonGoogle.jsx obtiene el ID token y App.jsx lo envía al
+// backend, que lo verifica y crea la sesión JWT. Sin Client ID, el botón avisa.
 //
 // avisoAcceso muestra mensajes de éxito/error del proceso (vienen de App.jsx).
 // Todos los handlers y valores vienen por props desde App.jsx.
 import { useState } from 'react';
 import PieDePagina from '../comunes/PieDePagina';
+import BotonGoogle from './BotonGoogle';
 import logoTijera from '../../assets/logo-tijera.svg';
 // Componente de autenticación: recibe de App.jsx qué formulario mostrar
 // (pantallaAcceso), los estados de los campos (correoIngreso, claveIngreso,
 // formularioRegistro, correoRecuperacion, claveNueva) y los handlers
 // (iniciarSesion, crearCuenta, pedirRecuperacion, cambiarClave, etc.).
 // No tiene lógica de validación propia; eso lo hace App.jsx en los handlers.
-function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta, ingresarConGoogle, pedirRecuperacion, cambiarClave, correoIngreso, claveIngreso, correoRecuperacion, claveNueva, onMostrarIngreso, onMostrarRegistro, onMostrarRecuperar, formularioRegistro, setCorreoIngreso, setClaveIngreso, setCorreoRecuperacion, setClaveNueva, setFormularioRegistro }) {
+function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta, ingresarConGoogle, googleClientId, googleSinConfigurar, falloGoogle, pedirRecuperacion, cambiarClave, correoIngreso, claveIngreso, correoRecuperacion, claveNueva, onMostrarIngreso, onMostrarRegistro, onMostrarRecuperar, formularioRegistro, setCorreoIngreso, setClaveIngreso, setCorreoRecuperacion, setClaveNueva, setFormularioRegistro }) {
   // Banderas de la pantalla activa: solo una puede ser true.
   const esRegistro = pantallaAcceso === 'registro';
   const esRecuperar = pantallaAcceso === 'recuperar';
@@ -97,9 +98,9 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
             <div className="auth-fields register-fields">
               {/* Cada input actualiza un campo del objeto formularioRegistro
                   con spread (...p) para no pisar los demás campos. */}
-              <input type="text" placeholder="Nombre" value={formularioRegistro.nombre} onChange={(e) => setFormularioRegistro((p) => ({ ...p, nombre: e.target.value }))} />
-              <input type="text" placeholder="Apellido" value={formularioRegistro.apellido} onChange={(e) => setFormularioRegistro((p) => ({ ...p, apellido: e.target.value }))} />
-              <input type="email" placeholder="Mail" value={formularioRegistro.email} onChange={(e) => setFormularioRegistro((p) => ({ ...p, email: e.target.value }))} />
+              <input type="text" placeholder="Nombre" maxLength={100} value={formularioRegistro.nombre} onChange={(e) => setFormularioRegistro((p) => ({ ...p, nombre: e.target.value }))} />
+              <input type="text" placeholder="Apellido" maxLength={100} value={formularioRegistro.apellido} onChange={(e) => setFormularioRegistro((p) => ({ ...p, apellido: e.target.value }))} />
+              <input type="email" placeholder="Mail" maxLength={150} value={formularioRegistro.email} onChange={(e) => setFormularioRegistro((p) => ({ ...p, email: e.target.value }))} />
               {/* minLength/maxLength: validación nativa del navegador antes
                   de enviar; el backend también valida la longitud. */}
               <input type="password" placeholder="Contraseña (mínimo 8 caracteres)" minLength={8} maxLength={72} value={formularioRegistro.password} onChange={(e) => setFormularioRegistro((p) => ({ ...p, password: e.target.value }))} />
@@ -126,7 +127,7 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
             <div className="auth-card-head"><div><h2>¿Olvidaste tu contraseña?</h2></div><p>Escribí el mail de tu cuenta y te enviamos un link para elegir una nueva.</p></div>
             {aviso}
             <div className="auth-fields">
-              <input type="email" placeholder="Mail" value={correoRecuperacion} onChange={(e) => setCorreoRecuperacion(e.target.value)} />
+              <input type="email" placeholder="Mail" maxLength={150} value={correoRecuperacion} onChange={(e) => setCorreoRecuperacion(e.target.value)} />
             </div>
             <button className="auth-submit primary" type="submit">Enviar link</button>
             <button className="auth-submit secondary" type="button" onClick={onMostrarIngreso}>Volver al login</button>
@@ -154,7 +155,7 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
             <div className="auth-card-head"><div><h2>Entrá a tu cuenta</h2></div><p>Reservá y administrá tus turnos desde una sola pantalla.</p></div>
             {aviso}
             <div className="auth-fields">
-              <input type="text" placeholder="Mail" value={correoIngreso} onChange={(e) => setCorreoIngreso(e.target.value)} />
+              <input type="text" placeholder="Mail" maxLength={150} value={correoIngreso} onChange={(e) => setCorreoIngreso(e.target.value)} />
               {/* type cambia según verClave: 'password' oculta, 'text' muestra. */}
               <input type={verClave ? 'text' : 'password'} placeholder="Contraseña" value={claveIngreso} onChange={(e) => setClaveIngreso(e.target.value)} />
             </div>
@@ -168,18 +169,10 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
             <button className="auth-submit primary" type="submit">Iniciar sesión</button>
             <button className="auth-submit secondary" type="button" onClick={onMostrarRegistro}>Registrarme</button>
             <span className="auth-divider">o</span>
-            {/* Botón de Google (MOCK): no usa OAuth real; solo avisa que el
-                acceso todavía no está habilitado. */}
-            <button className="auth-submit google" type="button" onClick={ingresarConGoogle}>
-              {/* Logo de Google en SVG (decorativo, aria-hidden). */}
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.98.66-2.23 1.06-3.72 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" />
-                <path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9l3.66-2.84z" />
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A11 11 0 0 0 2.18 7.05l3.66 2.84c.87-2.6 3.3-4.51 6.16-4.51z" />
-              </svg>
-              Continuar con Google
-            </button>
+            {/* Botón de Google: con Client ID pintamos el botón oficial de
+                Google Identity Services; sin él, el propio componente muestra
+                el botón de siempre y avisa que falta configurar OAuth. */}
+            <BotonGoogle clientId={googleClientId} onCredential={ingresarConGoogle} onError={falloGoogle} onSinConfigurar={googleSinConfigurar} />
           </form>
         )}
       </section>

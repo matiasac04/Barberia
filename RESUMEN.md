@@ -18,7 +18,7 @@ Es una **SPA** (Single Page Application) con un **backend propio** y **base de d
 | Linter | **oxlint** | config `.oxlintrc.json` |
 | **Backend** | **Node.js + Express 5** | CommonJS (`require`) |
 | Base de datos | **SQL Server** (`mssql` / tedious) | alojada en Somee (nube) |
-| Auth | **JWT** (`jsonwebtoken`) + **bcryptjs** | token 1 h, hash de contraseñas |
+| Auth | **JWT** (`jsonwebtoken`) + **bcryptjs** + **Google Identity Services** | token 1 h, hash de contraseñas y login con Google |
 | Seguridad | **helmet**, **cors**, **express-rate-limit** | ver sección 7 |
 | Mails | **nodemailer** (Gmail) | mail de confirmación de turno |
 | Config | **dotenv** | credenciales en `server/.env` |
@@ -58,7 +58,7 @@ mi-barberia/
 │  ├─ utilidades/funciones.js    # Lógica pura de fechas/horarios/disponibilidad
 │  └─ components/
 │     ├─ comunes/   → Cabecera, PieDePagina, WhatsApp
-│     ├─ ingreso/   → IniciarSesion (login + registro)
+│     ├─ ingreso/   → IniciarSesion (login + registro) + BotonGoogle (OAuth real)
 │     ├─ cliente/   → Inicio (turnero), Calendario, MisTurnos
 │     └─ admin/     → Admin + Resumen, Profesionales, Servicios, Horarios, Turnos, Agenda, FiltrosTurnos
 ├─ server/               # Backend Express (CommonJS)
@@ -69,14 +69,15 @@ mi-barberia/
 │  ├─ mailer.js          # Envío de mail de confirmación (Gmail)
 │  ├─ .env               # Credenciales DB + JWT_SECRET + Gmail (NO en el repo)
 │  └─ rutas/
-│     ├─ rutasSesion.js         # /registro, /login, /verificar
+│     ├─ rutasSesion.js         # /registro, /login, /auth/google, /verificar, ...
 │     ├─ rutasClientes.js       # /clientes/:id/turnos
 │     ├─ rutasTurnos.js         # disponibilidad, reservar, cancelar, editar (el más grande)
 │     ├─ rutasProfesionales.js  # CRUD profesionales + horarios + bloqueos
 │     └─ rutasServicios.js      # CRUD servicios
-└─ BD/
-   ├─ TurnosBarberia.sql         # Esquema de la base
-   └─ turnosbarberia.somee.sql   # script de la BD en Somee
+├─ BD/
+│  ├─ TurnosBarberia.sql         # Esquema de la base
+│  └─ turnosbarberia.somee.sql   # script de la BD en Somee
+└─ GOOGLE_LOGIN.md               # Guía para configurar el login con Google
 ```
 
 ---
@@ -92,6 +93,8 @@ mi-barberia/
 | **HorarioLaboral** | franjas por profesional y día de la semana |
 | **Turno** | la reserva (fecha, horaInicio, `horaFin` **calculada**, precio, estado) |
 | **BloqueoHorario** | bloqueos del admin (`hora = NULL` → día completo) |
+
+Para el login con Google **no hicieron falta columnas nuevas**: se busca o crea el cliente por `email` (que ya es único). Si el mail no existía, se crea con una contraseña aleatoria hasheada que nadie conoce; el usuario entra siempre con Google.
 
 `Turno.estado` usa 4 valores en español: `Confirmado`, `Completado`, `NoSePresento`, `Cancelado` (cancelar **no borra**, libera el horario).
 
@@ -115,7 +118,8 @@ mi-barberia/
 - **JWT** firmado en el backend, expira en 1 h; va en `Authorization: Bearer`.
 - **Dos middlewares**: `jwtMiddleware` (¿quién sos?) + `requireAdmin` (¿sos admin?).
 - **bcrypt** con migración automática de contraseñas viejas en texto plano.
-- **Rate limiting**: 300 req/15 min global, y **20 req/15 min solo en `/login` y `/registro`** (anti fuerza bruta).
+- **Rate limiting**: 300 req/15 min global, y **20 req/15 min en `/login`, `/auth/google`, `/registro`, `/recuperar` y `/restablecer`** (anti fuerza bruta).
+- **Google**: el ID token se verifica en el backend (`google-auth-library`, `audience` = Client ID) y solo se aceptan mails verificados. La app usa su propio JWT, no el de Google.
 - **helmet** (cabeceras) y **cors**.
 - **Validación de entrada** centralizada: evita que un input raro provoque un 500.
 - La respuesta de login **nunca devuelve el hash** de la contraseña.
@@ -129,7 +133,7 @@ mi-barberia/
 - **Problema real resuelto - pool de conexiones**: la base en la nube tarda ~2,4 s en conectar y corta conexiones inactivas; se resuelve con pool + ping cada 5 s + promesa compartida (`reconociendo`) para que 6 requests paralelos usen **una sola** conexión.
 - **Carga inicial en paralelo** con `Promise.allSettled` (si una request falla, las demás igual cargan) y botón de **Reintentar**.
 - **Auto-refresco** de "Mis turnos" cada 20 s y al volver a la pestaña.
-- **Login con Google**: hay un **mock** (rama `respaldo-google`), falta configurar `GOOGLE_CLIENT_ID`.
+- **Login con Google**: implementado de verdad (botón oficial de GIS + verificación del ID token en el backend). El Client ID ya está cargado en `VITE_GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_ID` en local; en Vercel hay que cargarlo en ambos proyectos. Guía completa en `GOOGLE_LOGIN.md`.
 - **Deploy**: frontend y backend en Vercel conectados por Git; cada push a `main` despliega ambos. Repo **público** a propósito (plan Hobby).
 
 ---
@@ -143,6 +147,6 @@ npm install; npm run dev        # http://localhost:5173
 # Backend (otra terminal)
 cd server; npm install; npm start   # http://localhost:3000
 ```
-Requiere SQL Server accesible y `server/.env` con las credenciales. `npm run lint` corre oxlint; no hay tests.
+Requiere SQL Server accesible y `server/.env` con las credenciales. Para Google, además, `VITE_GOOGLE_CLIENT_ID` en `.env` y `GOOGLE_CLIENT_ID` en `server/.env` (mismo valor; ver `GOOGLE_LOGIN.md`). `npm run lint` corre oxlint; no hay tests.
 
 **En una frase**: es un turnero full-stack hecho con React + Vite en el front, Express + SQL Server en el back, con autenticación JWT por roles, validaciones de negocio duplicadas en cliente y servidor, y despliegue gratuito en Vercel.

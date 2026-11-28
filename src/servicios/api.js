@@ -133,6 +133,11 @@ export const loginCliente = (email, password) => peticion("/login", { method: "P
 // verificarToken: pregunta al server si el token JWT sigue siendo válido
 // (se usa al abrir la app para saber si el usuario sigue logueado).
 export const verificarToken = (token) => peticion("/verificar", { token });
+
+// loginConGoogle: manda el ID token que dio Google (credential) al backend.
+// El servidor lo verifica contra Google y devuelve el MISMO JWT del /login,
+// así el resto de la app no tiene que saber cómo funciona OAuth.
+export const loginConGoogle = (credential) => peticion("/auth/google", { method: "POST", body: { credential } });
 // solicitarRecuperacion: pide por mail el link para restablecer la clave.
 // El backend responde lo mismo exista o no la cuenta (anti-enumeración).
 export const solicitarRecuperacion = (email) => peticion("/recuperar", { method: "POST", body: { email } });

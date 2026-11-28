@@ -78,7 +78,7 @@ const { sql, getPool } = require("../conexion");
 const { jwtMiddleware, requireAdmin } = require("../autenticacion");
 // Validadores compartidos de fecha e id: cortan el request ANTES de tocar la
 // base (una fecha basura haría reventar la query y devolver 500).
-const { errorFecha, errorId, errorTelefono } = require("../validaciones");
+const { errorFecha, errorId, errorTelefono, errorTexto } = require("../validaciones");
 // Mailing de confirmación (se dispara solo después de reservar) y helpers
 // de formato (fecha legible para el asunto del mail).
 const { enviarMail, htmlConfirmacionTurno, formatearFecha } = require("../mailer");
@@ -108,11 +108,15 @@ const MS_24H = 24 * 60 * 60 * 1000;
 // la zona), se arma con Date.UTC y se corre el offset de Argentina (UTC-3, sin
 // DST) para obtener el instante real.
 const UTC_OFFSET_ARS = -3 * 60 * 60 * 1000;
+const fechaArIso = (desplazamientoDias = 0) =>
+  new Date(Date.now() + desplazamientoDias * 86400000 + UTC_OFFSET_ARS).toISOString().slice(0, 10);
+
 const inicioDeTurno = (fechaIso, horaInicio) => {
   const f = new Date(`${String(fechaIso ?? '').trim()}T00:00:00Z`);
   if (Number.isNaN(f.getTime())) return null;
-  const [h, m] = String(horaInicio ?? "00:00").slice(0, 5).split(":").map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  const hora = normalizarHora(horaInicio);
+  if (!hora) return null;
+  const [h, m] = hora.split(":").map(Number);
   const inicio = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), f.getUTCDate(), h, m, 0, 0) - UTC_OFFSET_ARS);
   return Number.isNaN(inicio.getTime()) ? null : inicio;
 };
@@ -141,10 +145,13 @@ const horarioYaPaso = (fechaIso, horaInicio) => {
 // quede siempre el mismo formato y las comparaciones de ocupación no dependan
 // de si el cliente mandó '9:00', '09:00' o '09:00:00'.
 const normalizarHora = (valor) => {
-  const p = String(valor ?? '').trim().slice(0, 5).split(':').map(Number);
-  if (p.length < 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return '';
-  if (p[0] < 0 || p[0] > 23 || p[1] < 0 || p[1] > 59) return '';
-  return `${String(p[0]).padStart(2, '0')}:${String(p[1]).padStart(2, '0')}`;
+  if (typeof valor !== 'string') return '';
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(valor.trim());
+  if (!m) return '';
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return '';
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 };
 
 // SLOTS_POR_DIA: cada turno dura 30 minutos (el paso entre horarios).
@@ -158,9 +165,12 @@ const SLOTS_POR_DIA = 30;
 const SLOTS_FALLBACK = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '15:00', '15:30', '16:00', '16:30', '17:00'];
 
 // aMinutos('09:30') -> 570 (minutos desde las 00:00).
+// Hora inválida -> NaN (nunca 0: un 'abc:00' no es medianoche).
 const aMinutos = (hora) => {
-  const p = String(hora ?? '').slice(0, 5).split(':').map(Number);
-  return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0);
+  const normalizada = normalizarHora(hora);
+  if (!normalizada) return NaN;
+  const [h, m] = normalizada.split(':').map(Number);
+  return h * 60 + m;
 };
 // desdeMinutos(570) -> '09:30'. Siempre con 2 dígitos.
 const desdeMinutos = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -170,8 +180,9 @@ const desdeMinutos = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:
 // Sirve para comparar INTERVALOS [inicio, fin), no solo la hora de inicio.
 const calcularHoraFin = (horaInicio, duracionMinutos) => {
   const duracion = Number(duracionMinutos);
-  if (!Number.isFinite(duracion) || duracion <= 0) return '';
-  const fin = aMinutos(horaInicio) + duracion;
+  const inicio = aMinutos(horaInicio);
+  if (!Number.isFinite(duracion) || duracion <= 0 || !Number.isFinite(inicio)) return '';
+  const fin = inicio + duracion;
   if (fin >= 24 * 60) return '';
   return desdeMinutos(fin);
 };
@@ -336,6 +347,12 @@ router.get("/turnos/ocupados", jwtMiddleware, async (req, res) => {
   if (dias > 93) {
     return res.status(400).json({ error: "El rango es demasiado grande (máximo 3 meses)." });
   }
+  if (fin < fechaArIso()) {
+    return res.status(400).json({ error: "No se pueden consultar fechas pasadas." });
+  }
+  if (inicio > fechaArIso(30)) {
+    return res.status(400).json({ error: "Solo se pueden consultar fechas hasta 30 días desde hoy." });
+  }
   try {
     // Pool para consultar el rango.
     const db = await getPool();
@@ -452,17 +469,16 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
   if (errFecha) {
     return res.status(400).json({ error: errFecha });
   }
-  const fechaObj = new Date(`${fecha}T00:00:00`);
-  const diaNum = fechaObj.getDay();
-  // Ventana de reservas: hoy hasta +30 días (incluido).
-  const hoyInicio = new Date(); hoyInicio.setHours(0, 0, 0, 0);
-  const hoyFin = new Date(hoyInicio); hoyFin.setDate(hoyFin.getDate() + 30); hoyFin.setHours(23, 59, 59, 999);
+  // getUTCDay() sobre 'T00:00:00Z' da el día de la semana de la fecha ISO
+  // sin depender de la zona del servidor (en UTC, un Date local se corría un día).
+  const diaNum = new Date(`${fecha}T00:00:00Z`).getUTCDay();
   // 5) Domingo (0) y lunes (1) cerrados.
   if (diaNum === 0 || diaNum === 1) {
     return res.status(400).json({ error: "No se pueden pedir turnos los domingos ni los lunes (cerrado)." });
   }
-  // 6) Fuera de ventana.
-  if (fechaObj < hoyInicio || fechaObj > hoyFin) {
+  // 6) Fuera de ventana. Comparamos strings ISO en hora argentina: mismo
+  // reloj que usa horarioYaPaso y que /turnos/ocupados.
+  if (fecha < fechaArIso() || fecha > fechaArIso(30)) {
     return res.status(400).json({ error: "Solo se pueden pedir turnos desde hoy hasta dentro de un mes." });
   }
 
@@ -689,6 +705,12 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
     if (errTelefono) return res.status(400).json({ error: errTelefono });
     telefonoFinal = telefono == null ? null : String(telefono).trim() || null;
   }
+  let nombreFinal;
+  if (nombreCliente !== undefined) {
+    const errNombre = errorTexto(nombreCliente, 100, "El nombre del cliente");
+    if (errNombre) return res.status(400).json({ error: errNombre });
+    nombreFinal = nombreCliente.trim();
+  }
   try {
     // Pool y lectura del turno actual (con fechas/horas en texto).
     const db = await getPool();
@@ -731,14 +753,11 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
       if (errFecha) {
         return res.status(400).json({ error: errFecha });
       }
-      const fechaObj = new Date(`${fecha}T00:00:00`);
-      const diaNum = fechaObj.getDay();
-      const hoyInicio = new Date(); hoyInicio.setHours(0, 0, 0, 0);
-      const hoyFin = new Date(hoyInicio); hoyFin.setDate(hoyFin.getDate() + 30); hoyFin.setHours(23, 59, 59, 999);
+      const diaNum = new Date(`${fecha}T00:00:00Z`).getUTCDay();
       if (diaNum === 0 || diaNum === 1) {
         return res.status(400).json({ error: "La fecha elegida es domingo o lunes: la barbería está cerrada." });
       }
-      if (fechaObj < hoyInicio || fechaObj > hoyFin) {
+      if (fecha < fechaArIso() || fecha > fechaArIso(30)) {
         return res.status(400).json({ error: "Solo se pueden pedir turnos desde hoy hasta dentro de un mes." });
       }
     }
@@ -796,7 +815,7 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
         return res.status(400).json({ error: "Ese horario ya pasó. Elegí uno más adelante." });
       }
       // Debe estar dentro de horario laboral del profesional.
-      const diaFinal = new Date(`${fechaFinal}T00:00:00`).getDay();
+      const diaFinal = new Date(`${fechaFinal}T00:00:00Z`).getUTCDay();
       const slotsFinal = await slotsAtendiblesDelDia(db, profFinal, diaFinal);
       if (!slotsFinal.includes(horaFinal)) {
         return res.status(400).json({ error: "Ese horario está fuera del horario de atención del profesional." });
@@ -853,9 +872,9 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
       if (idCliente != null && (nombreCliente !== undefined || telefono !== undefined)) {
         const cs = [];
         const cReq = new sql.Request(transaction).input("idCliente", sql.Int, idCliente);
-        if (nombreCliente !== undefined) {
+        if (nombreFinal !== undefined) {
           // "Nombre Apellido..." -> nombre = primera palabra, apellido = resto.
-          const partes = String(nombreCliente).trim().split(/\s+/);
+          const partes = nombreFinal.split(/\s+/);
           cs.push("nombre = @nombre", "apellido = @apellido");
           cReq.input("nombre", sql.VarChar, partes[0] ?? '');
           cReq.input("apellido", sql.VarChar, partes.slice(1).join(' ') || '');

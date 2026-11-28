@@ -43,8 +43,8 @@ if (!process.env.JWT_SECRET) {
 // El secreto vive en server/.env y no en el código: el repo es público en
 // GitHub y quien lo tuviera podría FORJAR tokens a mano (firmar un JWT con
 // role 'admin' y entrar al panel sin pasar por el login). Lo usan los dos
-// lados: el que firma (login y registro en rutasSesion.js) y el que verifica
-// (jwt.verify, abajo), por eso se re-exporta al final del archivo. En Vercel
+// lados: el que firma (/login y /auth/google en rutasSesion.js) y el que
+// verifica (jwt.verify, abajo), por eso se re-exporta al final del archivo. En Vercel
 // el valor se setea en el dashboard, nunca en el repo; si lo cambiás, todos
 // los tokens ya emitidos quedan inválidos.
 const JWT_SECRET = process.env.JWT_SECRET;

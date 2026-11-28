@@ -44,8 +44,8 @@ function Profesionales({ todosProfesionales, profesionales, formularioProfesiona
       <p className="admin-note">Agregá, editá o eliminá a los profesionales que atienden la barbería. Si eliminás uno, deja de recibir reservas nuevas.</p>
       {/* Formulario: si formularioProfesional.id existe es modo edición, sino modo alta */}
       <form className="admin-form" onSubmit={onGuardarProfesional}>
-        <input type="text" placeholder="Nombre del profesional" value={formularioProfesional.name} onChange={(e) => onCambioFormularioProfesional((p) => ({ ...p, name: e.target.value }))} />
-        <input type="email" placeholder="Email" value={formularioProfesional.email} onChange={(e) => onCambioFormularioProfesional((p) => ({ ...p, email: e.target.value }))} />
+        <input type="text" placeholder="Nombre del profesional" maxLength={100} value={formularioProfesional.name} onChange={(e) => onCambioFormularioProfesional((p) => ({ ...p, name: e.target.value }))} />
+        <input type="email" placeholder="Email" maxLength={150} value={formularioProfesional.email} onChange={(e) => onCambioFormularioProfesional((p) => ({ ...p, email: e.target.value }))} />
         <input
           type="tel"
           inputMode="numeric"

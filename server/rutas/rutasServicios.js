@@ -42,6 +42,17 @@ const { jwtMiddleware, requireAdmin } = require("../autenticacion");
 // errorId valida el :id de la URL antes de pasarlo a sql.Int.
 const { errorId } = require("../validaciones");
 
+const PRECIO_MAX = 99999999.99;
+const parsearPrecio = (valor) => {
+  if (typeof valor === "number") return Number.isFinite(valor) ? valor : NaN;
+  if (typeof valor !== "string" || !/^\d+(?:\.\d{1,2})?$/.test(valor.trim())) return NaN;
+  return Number(valor.trim());
+};
+const parsearEntero = (valor) => {
+  if (typeof valor === "number") return Number.isSafeInteger(valor) ? valor : NaN;
+  if (typeof valor !== "string" || !/^\d+$/.test(valor.trim())) return NaN;
+  return Number(valor.trim());
+};
 // Reglas mínimas de datos del catálogo. La duración se limita a 8 horas
 // (480 min): un turno más largo que eso no entra en ningún horario de atención
 // y además rompería el cálculo de horaFin.
@@ -52,12 +63,14 @@ const errorServicio = ({ nombre, precio, duracion_minutos }, { parcial = false }
     if (n.length > 100) return "El nombre no puede superar los 100 caracteres.";
   }
   if (!parcial || precio !== undefined) {
-    const p = Number(precio);
-    if (!Number.isFinite(p) || p < 0) return "El precio debe ser un número mayor o igual a 0.";
+    const p = parsearPrecio(precio);
+    if (!Number.isFinite(p) || p < 0 || p > PRECIO_MAX) {
+      return `El precio debe ser un número entre 0 y ${PRECIO_MAX}.`;
+    }
   }
   if (!parcial || duracion_minutos !== undefined) {
-    const d = Number(duracion_minutos);
-    if (!Number.isInteger(d) || d < 1 || d > 480) {
+    const d = parsearEntero(duracion_minutos);
+    if (!Number.isFinite(d) || d < 1 || d > 480) {
       return "La duración debe ser un número entero de minutos entre 1 y 480.";
     }
   }
@@ -95,6 +108,8 @@ router.post("/servicios", jwtMiddleware, requireAdmin, async (req, res) => {
   }
   const errServicio = errorServicio({ nombre, precio, duracion_minutos });
   if (errServicio) return res.status(400).json({ error: errServicio });
+  const precioFinal = parsearPrecio(precio);
+  const duracionFinal = parsearEntero(duracion_minutos);
   try {
     const db = await getPool();
     // precio como DECIMAL(10,2) y duración como INT: los tipos los define
@@ -103,8 +118,8 @@ router.post("/servicios", jwtMiddleware, requireAdmin, async (req, res) => {
     // query nunca concatena texto del body, así que no hay inyección SQL.
     const result = await db.request()
       .input("nombre", sql.VarChar, nombre)
-      .input("precio", sql.Decimal(10, 2), precio)
-      .input("duracion", sql.Int, duracion_minutos)
+      .input("precio", sql.Decimal(10, 2), precioFinal)
+      .input("duracion", sql.Int, duracionFinal)
       .query(`
         INSERT INTO Servicio (nombre, precio, duracion_minutos)
         OUTPUT INSERTED.idServicio
@@ -130,6 +145,8 @@ router.patch("/servicios/:id", jwtMiddleware, requireAdmin, async (req, res) => 
   if (errId) return res.status(400).json({ error: errId });
   const errServicio = errorServicio({ nombre, precio, duracion_minutos }, { parcial: true });
   if (errServicio) return res.status(400).json({ error: errServicio });
+  const precioFinal = parsearPrecio(precio);
+  const duracionFinal = parsearEntero(duracion_minutos);
   try {
     const db = await getPool();
     // `set` acumula los fragmentos "columna = @param" que realmente llegaron;
@@ -137,15 +154,13 @@ router.patch("/servicios/:id", jwtMiddleware, requireAdmin, async (req, res) => 
     // .input() a medida que se agrega el fragmento. Así se ejecuta un único
     // UPDATE parametrizado, no uno por campo.
     const set = [];
-    // El id viene de la URL como texto: sql.Int + el .input() lo convierten
-    // (si no fuera numérico, mssql lo pasa a NULL y el WHERE no matchea nada).
     const reqPatch = db.request().input("id", sql.Int, req.params.id);
     // Solo agrega al SET los campos que realmente llegaron.
     // nombre/precio/duracion_minutos van con tipos distintos a propósito:
     // VarChar, Decimal(10,2) e Int son los tipos reales de las columnas.
     if (nombre !== undefined) { set.push("nombre = @nombre"); reqPatch.input("nombre", sql.VarChar, nombre); }
-    if (precio !== undefined) { set.push("precio = @precio"); reqPatch.input("precio", sql.Decimal(10, 2), precio); }
-    if (duracion_minutos !== undefined) { set.push("duracion_minutos = @duracion"); reqPatch.input("duracion", sql.Int, duracion_minutos); }
+    if (precio !== undefined) { set.push("precio = @precio"); reqPatch.input("precio", sql.Decimal(10, 2), precioFinal); }
+    if (duracion_minutos !== undefined) { set.push("duracion_minutos = @duracion"); reqPatch.input("duracion", sql.Int, duracionFinal); }
     // El UPDATE se arma con los fragmentos ya validados: la única parte
     // dinámica son nombres de columna hardcodeados arriba (jamás texto del
     // cliente), y los valores siguen viajando como parámetros.

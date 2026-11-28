@@ -16,6 +16,7 @@ Spa de barbería (reservas de turnos) en React 19 + Vite 8, sin TypeScript, con 
 - El frontend llama a `src/servicios/api.js` (helper `peticion()`), que hace `fetch` a `http://localhost:3000`.
 - El server (`server/index.js`) monta las rutas JWT-protected (registrar/login, turnos, profesionales, servicios, horarios y bloqueos) desde `server/rutas/`.
 - Auth: JWT firmado en `server/autenticacion.js`, secret en `server/.env` (`JWT_SECRET`).
+- Google: `src/components/ingreso/BotonGoogle.jsx` obtiene el ID token (GIS) y `POST /auth/google` lo verifica con `google-auth-library`; devuelve un JWT propio con `role: 'client'`. No se agregaron columnas a la BD (el Cliente se busca/crea por email). El mismo Client ID va en `VITE_GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_ID`.
 - `currentUser.role` en `App.jsx` decide si se renderiza `Admin` o el turnero del cliente.
 
 ## Reglas de dominio
@@ -57,11 +58,11 @@ Spa de barbería (reservas de turnos) en React 19 + Vite 8, sin TypeScript, con 
 
 ## Deploy
 - Todo en **Vercel** (plan Hobby, gratis), con **2 proyectos** del mismo repo de GitHub (`matiasac04/Barberia`) conectados vía Git: cada push a `main` despliega ambos. (Se descartó Belmo/Koyeb/Render/Northflank.)
-- **Proyecto frontend**: root directory vacío (raíz del repo). Vite se detecta solo (build `vite build`, output `dist/`). Env `VITE_API_URL` = URL del proyecto backend (sin barra final), en Production y Preview (se inyecta en el build).
-- **Proyecto backend**: root directory `server`. Express se detecta zero-config (entry `index.js` con `app.listen` + `module.exports = app`). Sin build command. Env en el dashboard, NO en el repo: `usuario_bd`, `psw_bd`, `servidor_bd`, `nombre_bd`, `JWT_SECRET`. Región de funciones cercana al SQL de Somee.
+- **Proyecto frontend**: root directory vacío (raíz del repo). Vite se detecta solo (build `vite build`, output `dist/`). Env `VITE_API_URL` = URL del proyecto backend (sin barra final), y `VITE_GOOGLE_CLIENT_ID` = Client ID de Google, en Production y Preview (se inyectan en el build).
+- **Proyecto backend**: root directory `server`. Express se detecta zero-config (entry `index.js` con `app.listen` + `module.exports = app`). Sin build command. Env en el dashboard, NO en el repo: `usuario_bd`, `psw_bd`, `servidor_bd`, `nombre_bd`, `JWT_SECRET`, `GOOGLE_CLIENT_ID` (el mismo ID que el front). Región de funciones cercana al SQL de Somee.
 - La DB es externa (SQL Server en Somee, credenciales en `server/.env`, fuera del repo), así que el deploy no afecta datos.
 - Verificación: `GET https://<api>.vercel.app/servicios` devuelve JSON; después probar end-to-end login, turnos y panel admin.
 - **Regla de deploys (plan Hobby)**: el repo es **público** — es lo que permite que cualquier integrante despliegue gratis (en Hobby con repo privado solo despliega el dueño del equipo Vercel; los commits de otros autores quedan **"Blocked"** con el error *"commit author does not have contributing access"*, que NO es error de código). Si vuelve a pasar: `git log -1 --format='%an <%ae>'` y comparar contra la cuenta Vercel del dueño.
 
 ## Próximos pasos
-- Login con Google: mock en `src/App.jsx`, rama `respaldo-google`, falta conseguir `GOOGLE_CLIENT_ID` (consola de Google Cloud).
+- Login con Google: implementado con OAuth real (`BotonGoogle.jsx` + `POST /auth/google` con verificación del ID token) y con el Client ID cargado en local (`VITE_GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_ID`). Falta cargarlo en los dos proyectos de Vercel. Guía en `GOOGLE_LOGIN.md`. Sin ID el botón avisa, no simula sesión.

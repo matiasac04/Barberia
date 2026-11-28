@@ -109,9 +109,16 @@ export const DIAS_ATENCION = [2, 3, 4, 5, 6]
 const patronADia = { mar: 2, mie: 3, jue: 4, vie: 5, sab: 6 }
 
 // horaAMinutos('09:30') -> 570 (minutos desde las 00:00). Facilita las matemáticas.
+// Hora inválida -> NaN: antes 'abc' daba 0 y se trataba como medianoche, lo que
+// podía dejar horarios del solver en 00:00 sin que nadie los eligiera.
 export const horaAMinutos = (time) => {
-  const p = String(time).split(':').map(Number)
-  return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0)
+  if (typeof time !== 'string') return NaN
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(time.trim())
+  if (!m) return NaN
+  const h = Number(m[1])
+  const min = Number(m[2])
+  if (h > 23 || min > 59) return NaN
+  return h * 60 + min
 }
 // minutosAHora(570) -> '09:30' (la vuelta a texto). Siempre con 2 dígitos.
 export const minutosAHora = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`

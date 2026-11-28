@@ -128,6 +128,8 @@ function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueo
   const guardarProfesional = async (e) => {
     e.preventDefault();
     if (!formularioProfesional.name.trim()) { setAviso({ type: 'error', message: 'Escribí un nombre para guardar el profesional.' }); return; }
+    if (formularioProfesional.name.trim().length > 100) { setAviso({ type: 'error', message: 'El nombre no puede superar los 100 caracteres.' }); return; }
+    if (formularioProfesional.email.trim().length > 150) { setAviso({ type: 'error', message: 'El mail no puede superar los 150 caracteres.' }); return; }
     let res;
     if (formularioProfesional.id) {
       // Modo edición: llama onEditarProfesional y muestra feedback
@@ -150,7 +152,8 @@ function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueo
     const pv = Number(formularioServicio.price);
     const dv = Number(formularioServicio.duracion);
     if (!formularioServicio.name.trim() || Number.isNaN(pv) || pv <= 0) { setAviso({ type: 'error', message: 'Completá nombre y precio válido para guardar el servicio.' }); return; }
-    if (Number.isNaN(dv) || dv <= 0) { setAviso({ type: 'error', message: 'Completá una duración válida (en minutos) para guardar el servicio.' }); return; }
+    if (Number.isNaN(dv) || dv <= 0 || !Number.isInteger(dv) || dv > 480) { setAviso({ type: 'error', message: 'Completá una duración válida (entre 1 y 480 minutos).' }); return; }
+    if (!/^\d+(?:\.\d{1,2})?$/.test(String(formularioServicio.price).trim()) || pv > 99999999.99) { setAviso({ type: 'error', message: 'El precio debe ser un número válido (máximo $99.999.999,99).' }); return; }
     let ok;
     if (formularioServicio.id) {
       // Modo edición de servicio

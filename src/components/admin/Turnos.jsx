@@ -52,7 +52,7 @@ function Turnos({ profesionales, formularioTurno, etiquetasEstado, clasesEstado,
         <form className="admin-form admin-booking-form" onSubmit={onGuardarTurno}>
           <div className="admin-inline-grid">
             {/* Datos del cliente */}
-            <input type="text" placeholder="Nombre del cliente" value={formularioTurno.nombreCliente} onChange={(e) => onCambioFormularioTurno((p) => ({ ...p, nombreCliente: e.target.value }))} />
+            <input type="text" placeholder="Nombre del cliente" maxLength={100} value={formularioTurno.nombreCliente} onChange={(e) => onCambioFormularioTurno((p) => ({ ...p, nombreCliente: e.target.value }))} />
             <input
               type="tel"
               inputMode="numeric"

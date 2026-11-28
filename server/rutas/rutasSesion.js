@@ -49,6 +49,11 @@ const bcrypt = require("bcryptjs");
 // `crypto` (módulo nativo de Node) genera el token aleatorio de recuperación
 // con randomBytes y calcula su SHA-256 para guardarlo en la base.
 const crypto = require("crypto");
+const { OAuth2Client } = require("google-auth-library");
+const verificadorGoogle = new OAuth2Client();
+// MISMO Client ID que usa el frontend (VITE_GOOGLE_CLIENT_ID). Está en .env
+// del server y en el dashboard de Vercel; NUNCA en el repo (es público).
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 
 // `getPool()` devuelve la promesa con la conexión compartida a SQL Server (el
 // pool lo reutiliza todo el servidor) y `sql` aporta los tipos (VarChar, Int...)
@@ -60,7 +65,7 @@ const { sql, getPool } = require("../conexion");
 const { jwtMiddleware, JWT_SECRET } = require("../autenticacion");
 // `errorPassword` aplica las reglas de fortaleza en el registro (mínimo 8
 // caracteres y tope de 72 BYTES, que es donde bcrypt.js corta el texto).
-const { errorPassword, errorTelefono } = require("../validaciones");
+const { errorPassword, errorTelefono, EMAIL_MAX } = require("../validaciones");
 // `enviarMail` manda el correo por Gmail y `htmlRecuperacionPassword` arma el
 // HTML del link de recuperación (ver server/mailer.js).
 const { enviarMail, htmlRecuperacionPassword } = require("../mailer");
@@ -90,6 +95,13 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // adivinar por fuerza bruta); SHA-256 alcanza y es instantáneo.
 const hashToken = (token) => crypto.createHash("sha256").update(String(token)).digest("hex");
 
+// buscarClientePorEmail(db, email): helper compartido por /login y /auth/google.
+// El email SIEMPRE llega normalizado (trim + minúsculas), igual que al guardar.
+const buscarClientePorEmail = (db, email) => db.request()
+  .input("email", sql.VarChar, email)
+  .query("SELECT idCliente, nombre, apellido, telefono, password FROM Cliente WHERE email = @email")
+  .then((resultado) => resultado.recordset[0]);
+
 // ── Registro de cliente ───────────────────────────────
 // POST /registro — crea una cuenta nueva en la tabla Cliente.
 // No requiere token (es público). Body: { nombre, apellido, email, telefono, password }
@@ -118,6 +130,11 @@ router.post("/registro", async (req, res) => {
     // a la base).
     if (!EMAIL_REGEX.test(emailFinal)) {
       return res.status(400).json({ error: "El mail ingresado no es válido." });
+    }
+    // La columna es VARCHAR(150): sin este tope un mail bien formado pero
+    // larguísimo pasaba la regex y reventaba el INSERT con un 500.
+    if (emailFinal.length > EMAIL_MAX) {
+      return res.status(400).json({ error: `El mail no puede superar los ${EMAIL_MAX} caracteres.` });
     }
 
     // Longitud mínima y máxima de la contraseña. Antes no había mínimo: se
@@ -175,6 +192,9 @@ router.post("/registro", async (req, res) => {
     // (src/App.jsx) y lo usa como idCliente en todos los turnos.
     res.status(201).json({ mensaje: "Cliente registrado.", idCliente: result.recordset[0].idCliente });
   } catch (error) {
+    if (error?.number === 2627 || error?.number === 2601) {
+      return res.status(409).json({ error: "Ya existe una cuenta con ese mail." });
+    }
     // El detalle real (caída de DB, violación de constraint) queda en la
     // consola del servidor; al navegador solo le llega un 500 genérico para
     // no filtrar información interna.
@@ -317,6 +337,92 @@ router.post("/login", async (req, res) => {
   }
 });
 
+router.post("/auth/google", async (req, res) => {
+  const credential = String(req.body?.credential ?? "").trim();
+
+  if (!credential) {
+    return res.status(400).json({ error: "Faltan los datos de Google. Volvé a intentar." });
+  }
+  if (!GOOGLE_CLIENT_ID) {
+    // Sin Client ID no se puede verificar nada: mejor fallar claro que aceptar
+    // un token cualquiera. Se configura en server/.env y en Vercel (backend).
+    return res.status(503).json({ error: "El acceso con Google no está configurado en el servidor." });
+  }
+
+  let perfil;
+  try {
+    const ticket = await verificadorGoogle.verifyIdToken({ idToken: credential, audience: GOOGLE_CLIENT_ID });
+    perfil = ticket.getPayload();
+  } catch (error) {
+    console.error("Error al verificar el token de Google:", error.message);
+    return res.status(401).json({ error: "No se pudo verificar tu cuenta de Google. Volvé a intentar." });
+  }
+
+  // Solo vinculamos/creamos cuentas con un mail confirmado por Google. Si no,
+  // cualquiera podría registrar una dirección ajena y aparecer como ese usuario.
+  if (perfil.email_verified !== true || !perfil.email) {
+    return res.status(401).json({ error: "Google no confirmó el mail de la cuenta." });
+  }
+
+  const email = String(perfil.email).trim().toLowerCase();
+  if (!EMAIL_REGEX.test(email)) {
+    return res.status(400).json({ error: "El mail de Google no es válido." });
+  }
+  // Mismo límite que el resto de las rutas (Cliente.email es VARCHAR(150)).
+  if (email.length > EMAIL_MAX) {
+    return res.status(400).json({ error: `El mail de Google no puede superar los ${EMAIL_MAX} caracteres.` });
+  }
+
+  try {
+    const db = await getPool();
+    let cliente = await buscarClientePorEmail(db, email);
+
+    if (!cliente) {
+      const passwordAleatoria = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
+      const nombre = String(perfil.given_name ?? "").trim().slice(0, 100) || "Usuario";
+      const apellido = String(perfil.family_name ?? "").trim().slice(0, 100) || "Google";
+      try {
+        const insertado = await db.request()
+          .input("nombre", sql.VarChar, nombre)
+          .input("apellido", sql.VarChar, apellido)
+          .input("email", sql.VarChar, email)
+          .input("password", sql.VarChar, passwordAleatoria)
+          .query(`
+            INSERT INTO Cliente (nombre, apellido, email, telefono, password)
+            OUTPUT INSERTED.idCliente
+            VALUES (@nombre, @apellido, @email, NULL, @password)
+          `);
+        cliente = { idCliente: insertado.recordset[0].idCliente, nombre, apellido, telefono: null };
+      } catch (errorInsert) {
+        if (errorInsert.number !== 2627 && errorInsert.number !== 2601) throw errorInsert;
+        cliente = await buscarClientePorEmail(db, email);
+      }
+    }
+    if (!cliente) {
+      return res.status(500).json({ error: "No se pudo crear la cuenta de Google." });
+    }
+
+    // Mismo payload que /login: el frontend y las rutas con jwtMiddleware
+    // siguen leyendo idCliente y role sin ningún cambio.
+    const token = jwt.sign(
+      { idCliente: cliente.idCliente, nombre: cliente.nombre, role: "client" },
+      JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+    // Nunca se devuelve `password`: la desestructuración la deja afuera.
+    const { idCliente, nombre, apellido, telefono } = cliente;
+    return res.json({
+      mensaje: "Login con Google exitoso.",
+      role: "client",
+      token,
+      cliente: { idCliente, nombre, apellido, telefono, email },
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: "Error al iniciar sesión con Google." });
+  }
+});
+
 // ── Verificar token JWT ───────────────────────────────
 // GET /verificar — el frontend lo llama al abrir la app para saber si la
 // sesión sigue viva. Si el token es válido → 200 con { valido: true, role, ids }.
@@ -342,6 +448,9 @@ router.post("/recuperar", async (req, res) => {
     // solo que el texto no tiene forma de mail.
     if (!EMAIL_REGEX.test(emailFinal)) {
       return res.status(400).json({ error: "El mail ingresado no es válido." });
+    }
+    if (emailFinal.length > EMAIL_MAX) {
+      return res.status(400).json({ error: `El mail no puede superar los ${EMAIL_MAX} caracteres.` });
     }
     const db = await getPool();
     const result = await db.request()
@@ -401,8 +510,9 @@ router.post("/restablecer", async (req, res) => {
   try {
     const token = String(req.body?.token ?? "").trim();
     const password = req.body?.password;
-    // El token guardado es un SHA-256 hex: si no mide 64, ni consultamos la DB.
-    if (token.length !== 64) {
+    // El token guardado es un SHA-256 hex: si no son 64 caracteres hexadecimales,
+    // ni consultamos la DB (64 caracteres cualquiera solo generaban una query inútil).
+    if (!/^[0-9a-f]{64}$/.test(token)) {
       return res.status(400).json({ error: "El link no es válido o venció. Pedí uno nuevo." });
     }
     if (!password) {

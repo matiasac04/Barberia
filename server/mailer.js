@@ -3,11 +3,12 @@
 // ═══════════════════════════════════════════════════════════════════
 //   require("dotenv") / nodemailer    → L27
 //   transporter (SMTP Gmail)          → L36
-//   enviarMail({ para, asunto, html })→ L57
-//   formatearFecha(fecha)             → L75
-//   htmlConfirmacionTurno(datos)      → L86
-//   htmlRecuperacionPassword(datos)   → L128
-//   module.exports                    → L146
+//   escaparHtml(valor)                → L31
+//   enviarMail({ para, asunto, html })→ L68
+//   formatearFecha(fecha)             → L86
+//   htmlConfirmacionTurno(datos)      → L97
+//   htmlRecuperacionPassword(datos)   → L139
+//   module.exports                    → L157
 // ═══════════════════════════════════════════════════════════════════
 // server/mailer.js — ENVÍO DE MAILS (turnos y recuperación de clave)
 // ═══════════════════════════════════════════════════════════════════
@@ -26,6 +27,17 @@
 // ═══════════════════════════════════════════════════════════════════
 require("dotenv").config();
 const nodemailer = require("nodemailer");
+
+// Todo dato que se mete en el HTML del mail pasa por acá. El nombre del
+// cliente es editable desde PATCH /turnos/:id, así que sin escapar se podía
+// cerrar un <p> y meter HTML arbitrario en el correo de confirmación.
+// También escapa comillas: el enlace de recuperación va dentro de href="...".
+const escaparHtml = (valor) => String(valor ?? "")
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 // transporter: la conexión SMTP de Gmail que reutiliza nodemailer. Se crea
 // una sola vez al cargar el módulo (no en cada mail).
@@ -105,14 +117,14 @@ function htmlConfirmacionTurno({ cliente, servicio, profesional, fecha, hora, pr
   <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; padding:24px;">
     <div style="max-width:520px; margin:auto; background:#ffffff; border-radius:8px; padding:32px; color:#222222;">
       <h1 style="margin:0 0 4px; font-size:22px;">¡Turno reservado!</h1>
-      <p style="margin:0 0 24px; color:#555555;">Hola ${cliente}, tu turno en Barberia quedó confirmado.</p>
+      <p style="margin:0 0 24px; color:#555555;">Hola ${escaparHtml(cliente)}, tu turno en Barberia quedó confirmado.</p>
       <table style="width:100%; border-collapse:collapse; font-size:15px;">
-        <tr><td style="padding:8px 0; color:#777777;">Servicio</td><td style="padding:8px 0; text-align:right;"><strong>${servicio}</strong></td></tr>
-        <tr><td style="padding:8px 0; color:#777777;">Profesional</td><td style="padding:8px 0; text-align:right;"><strong>${profesional}</strong></td></tr>
-        <tr><td style="padding:8px 0; color:#777777;">Fecha</td><td style="padding:8px 0; text-align:right;"><strong>${fechaLegible}</strong></td></tr>
-        <tr><td style="padding:8px 0; color:#777777;">Hora</td><td style="padding:8px 0; text-align:right;"><strong>${hora} hs</strong></td></tr>
-        <tr><td style="padding:8px 0; color:#777777;">Duración</td><td style="padding:8px 0; text-align:right;"><strong>${duracion} min</strong></td></tr>
-        <tr style="border-top:1px solid #eeeeee;"><td style="padding:12px 0 0; color:#777777;">Total</td><td style="padding:12px 0 0; text-align:right;"><strong>${precioArs}</strong></td></tr>
+        <tr><td style="padding:8px 0; color:#777777;">Servicio</td><td style="padding:8px 0; text-align:right;"><strong>${escaparHtml(servicio)}</strong></td></tr>
+        <tr><td style="padding:8px 0; color:#777777;">Profesional</td><td style="padding:8px 0; text-align:right;"><strong>${escaparHtml(profesional)}</strong></td></tr>
+        <tr><td style="padding:8px 0; color:#777777;">Fecha</td><td style="padding:8px 0; text-align:right;"><strong>${escaparHtml(fechaLegible)}</strong></td></tr>
+        <tr><td style="padding:8px 0; color:#777777;">Hora</td><td style="padding:8px 0; text-align:right;"><strong>${escaparHtml(hora)} hs</strong></td></tr>
+        <tr><td style="padding:8px 0; color:#777777;">Duración</td><td style="padding:8px 0; text-align:right;"><strong>${escaparHtml(duracion)} min</strong></td></tr>
+        <tr style="border-top:1px solid #eeeeee;"><td style="padding:12px 0 0; color:#777777;">Total</td><td style="padding:12px 0 0; text-align:right;"><strong>${escaparHtml(precioArs)}</strong></td></tr>
       </table>
       <p style="margin:24px 0 0; font-size:13px; color:#888888;">
         Si necesitás cancelar o reprogramar, hacelo desde la app con al menos 24 horas de antelación.
@@ -130,9 +142,9 @@ function htmlRecuperacionPassword({ nombre, enlace }) {
   <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; padding:24px;">
     <div style="max-width:520px; margin:auto; background:#ffffff; border-radius:8px; padding:32px; color:#222222;">
       <h1 style="margin:0 0 4px; font-size:22px;">Restablecé tu contraseña</h1>
-      <p style="margin:0 0 20px; color:#555555;">Hola ${nombre}, recibimos un pedido para cambiar la contraseña de tu cuenta en Barberia.</p>
+      <p style="margin:0 0 20px; color:#555555;">Hola ${escaparHtml(nombre)}, recibimos un pedido para cambiar la contraseña de tu cuenta en Barberia.</p>
       <p style="margin:0 0 24px;">
-        <a href="${enlace}" style="display:inline-block; background:#222222; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:6px; font-weight:bold;">Elegir nueva contraseña</a>
+        <a href="${escaparHtml(enlace)}" style="display:inline-block; background:#222222; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:6px; font-weight:bold;">Elegir nueva contraseña</a>
       </p>
       <p style="margin:0 0 8px; font-size:13px; color:#888888;">El link vence en 1 hora y sirve una sola vez.</p>
       <p style="margin:0; font-size:13px; color:#888888;">Si no pediste este cambio, ignorá este mail: tu contraseña actual sigue funcionando.</p>

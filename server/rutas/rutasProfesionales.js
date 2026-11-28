@@ -58,7 +58,7 @@ const { sql, getPool } = require("../conexion");
 const { jwtMiddleware, requireAdmin } = require("../autenticacion");
 // Helpers de formato reutilizados: errorHora valida 'HH:MM' y errorFecha
 // 'AAAA-MM-DD' antes de que el dato llegue a la base.
-const { errorId, errorFecha, errorHora, errorTelefono } = require("../validaciones");
+const { errorId, errorFecha, errorHora, errorTelefono, errorTexto, EMAIL_MAX } = require("../validaciones");
 
 // ── Helpers de profesionales ──────────────────────────
 // generarEmailProfesional(): email interno válido y único para cuando el
@@ -68,6 +68,15 @@ const generarEmailProfesional = () => `prof_${Date.now()}_${Math.floor(Math.rand
 // normalizarEmailOpcional(): '' / null / undefined → null; si hay valor,
 // lo recorta. Evita guardar strings vacíos que ensucian el UNIQUE.
 const normalizarEmailOpcional = (email) => (email && String(email).trim() ? String(email).trim() : null);
+// El email del profesional es opcional en la UI (se genera uno si falta), pero
+// si viene tiene que ser un mail real y caber en VARCHAR(150).
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const errorEmailOpcional = (email) => {
+    if (email == null || (typeof email === "string" && !email.trim())) return null;
+    if (typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) return "El mail del profesional no es válido.";
+    if (email.trim().length > EMAIL_MAX) return `El mail no puede superar los ${EMAIL_MAX} caracteres.`;
+    return null;
+};
 
 // ── CRUD profesionales ────────────────────────────────
 // GET /profesionales?incluirInactivos=1
@@ -107,9 +116,12 @@ router.post("/profesionales", jwtMiddleware, requireAdmin, async (req, res) => {
   const { nombre, apellido, email, telefono } = req.body;
   // Solo el nombre es obligatorio; además se exige que no sea solo espacios
   // (trim), porque un "   " pasaría el !nombre y ensuciaría la tabla.
-  if (!nombre || !String(nombre).trim()) {
-    return res.status(400).json({ error: "El nombre del profesional es obligatorio." });
-  }
+  const errNombre = errorTexto(nombre, 100, "El nombre del profesional");
+  if (errNombre) return res.status(400).json({ error: errNombre });
+  const errApellido = errorTexto(apellido, 100, "El apellido", { opcional: true });
+  if (errApellido) return res.status(400).json({ error: errApellido });
+  const errEmail = errorEmailOpcional(email);
+  if (errEmail) return res.status(400).json({ error: errEmail });
   // Teléfono opcional, pero si viene solo puede tener dígitos.
   const errTelefono = errorTelefono(telefono);
   if (errTelefono) return res.status(400).json({ error: errTelefono });
@@ -176,6 +188,20 @@ router.delete("/profesionales/:id", jwtMiddleware, requireAdmin, async (req, res
 router.patch("/profesionales/:id", jwtMiddleware, requireAdmin, async (req, res) => {
   const errId = errorId(req.params.id);
   if (errId) return res.status(400).json({ error: errId });
+  // Mismos topes que en el alta: sin ellos un nombre largo revienta el UPDATE
+  // en SQL con un 500 en vez de un 400 entendible.
+  if (req.body.nombre !== undefined) {
+    const err = errorTexto(req.body.nombre, 100, "El nombre del profesional");
+    if (err) return res.status(400).json({ error: err });
+  }
+  if (req.body.apellido !== undefined) {
+    const err = errorTexto(req.body.apellido, 100, "El apellido", { opcional: true });
+    if (err) return res.status(400).json({ error: err });
+  }
+  if (req.body.email !== undefined) {
+    const err = errorEmailOpcional(req.body.email);
+    if (err) return res.status(400).json({ error: err });
+  }
   try {
     const db = await getPool();
     // El id de la URL se convierte a Number y viaja como sql.Int en cada
@@ -188,7 +214,7 @@ router.patch("/profesionales/:id", jwtMiddleware, requireAdmin, async (req, res)
     // llegó definido en el body. Si no, el UPDATE no lo toca.
     if (req.body.nombre !== undefined) {
       set.push("nombre = @nombre");
-      reqPatch.input("nombre", sql.VarChar, req.body.nombre);
+      reqPatch.input("nombre", sql.VarChar, String(req.body.nombre).trim());
     }
     if (req.body.apellido !== undefined) {
       // Igual que en el POST: apellido vacío/spacios → null, no "".
@@ -284,9 +310,9 @@ router.put("/profesionales/:id/horarios", jwtMiddleware, requireAdmin, async (re
   // fila a NULL: un registro invisible que ni el cálculo del servidor ni el
   // del frontend llegan a leer jamás.
   for (const h of horarios) {
-    // Number() convierte cualquier cosa a número: si no es entero entre 0 y 6,
-    // se rechaza. 0 = domingo, 6 = sábado, igual que getDay() de JS.
-    const dia = Number(h && h.diaSemana);
+    const valorDia = h && h.diaSemana;
+    const dia = typeof valorDia === "number" ? valorDia
+      : (typeof valorDia === "string" && /^[0-6]$/.test(valorDia.trim()) ? Number(valorDia.trim()) : NaN);
     if (!Number.isInteger(dia) || dia < 0 || dia > 6) {
       return res.status(400).json({ error: "El día de la semana debe ser un número del 0 (domingo) al 6 (sábado)." });
     }
@@ -401,7 +427,10 @@ router.post("/profesionales/:id/bloqueos", jwtMiddleware, requireAdmin, async (r
   if (errId) return res.status(400).json({ error: errId });
   // "|| {}" evita un TypeError si el body llegó vacío: así fecha queda
   // undefined y salta el 400 de la línea de abajo en vez de romper.
-  const { fecha, diaCompleto, slots } = req.body || {};
+  const { fecha, slots } = req.body || {};
+  // Solo el boolean true bloquea el día entero. Antes "false" o "0" se
+  // tomaban como verdaderos por truthiness y cerraban el día sin querer.
+  const diaCompleto = req.body?.diaCompleto === true;
   if (!fecha) return res.status(400).json({ error: "Falta la fecha." });
   // errorFecha exige 'AAAA-MM-DD'; se valida antes de usarla en el DELETE.
   const errFecha = errorFecha(fecha);

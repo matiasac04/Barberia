@@ -5,7 +5,13 @@ CREATE TABLE Profesional (
     apellido VARCHAR(100),
     email VARCHAR(150) UNIQUE,
     telefono VARCHAR(20),
-    activo BIT DEFAULT 1
+    activo BIT DEFAULT 1,
+    -- Mismos CHECK que en TurnosBarberia.sql. No se valida teléfono en la base
+    -- porque hay filas históricas con dígitos inválidos; la API sí lo valida.
+    CONSTRAINT CK_Profesional_Nombre CHECK (nombre IS NOT NULL AND LEN(LTRIM(RTRIM(nombre))) BETWEEN 1 AND 100),
+    CONSTRAINT CK_Profesional_Apellido CHECK (apellido IS NULL OR LEN(apellido) <= 100),
+    CONSTRAINT CK_Profesional_Email CHECK (email IS NULL OR (LEN(email) BETWEEN 3 AND 150 AND email LIKE '%@%.%')),
+    CONSTRAINT CK_Profesional_Activo CHECK (activo IN (0, 1))
 );
 
 CREATE TABLE Cliente (
@@ -20,7 +26,11 @@ CREATE TABLE Cliente (
     -- define la ventana de validez (1 hora). Ambos quedan en NULL cuando no hay
     -- un pedido de recuperación pendiente o después de usarlo.
     tokenRecuperacion VARCHAR(64) NULL,
-    tokenExpira DATETIME NULL
+    tokenExpira DATETIME NULL,
+    CONSTRAINT CK_Cliente_Nombre CHECK (nombre IS NOT NULL AND LEN(LTRIM(RTRIM(nombre))) BETWEEN 1 AND 100),
+    CONSTRAINT CK_Cliente_Apellido CHECK (apellido IS NULL OR LEN(apellido) <= 100),
+    CONSTRAINT CK_Cliente_Email CHECK (email IS NOT NULL AND LEN(email) BETWEEN 3 AND 150 AND email LIKE '%@%.%'),
+    CONSTRAINT CK_Cliente_Token CHECK (tokenRecuperacion IS NULL OR (LEN(tokenRecuperacion) = 64 AND tokenRecuperacion NOT LIKE '%[^0-9a-f]%'))
 );
 
 CREATE TABLE Administrador (
@@ -29,14 +39,22 @@ CREATE TABLE Administrador (
     password VARCHAR(255),
     nombre VARCHAR(100),
     apellido VARCHAR(100),
-    email VARCHAR(150)
+    email VARCHAR(150),
+    CONSTRAINT CK_Admin_Usuario CHECK (usuario IS NOT NULL AND LEN(LTRIM(RTRIM(usuario))) BETWEEN 1 AND 50),
+    CONSTRAINT CK_Admin_Nombre CHECK (nombre IS NULL OR LEN(nombre) <= 100),
+    CONSTRAINT CK_Admin_Apellido CHECK (apellido IS NULL OR LEN(apellido) <= 100),
+    CONSTRAINT CK_Admin_Email CHECK (email IS NULL OR (LEN(email) BETWEEN 3 AND 150 AND email LIKE '%@%.%'))
 );
 
 CREATE TABLE Servicio (
     idServicio INT IDENTITY(1,1) PRIMARY KEY,
     nombre VARCHAR(100),
     precio DECIMAL(10, 2),
-    duracion_minutos INT
+    duracion_minutos INT,
+    CONSTRAINT CK_Servicio_Nombre CHECK (nombre IS NOT NULL AND LEN(LTRIM(RTRIM(nombre))) BETWEEN 1 AND 100),
+    -- DECIMAL(10,2) admite hasta 99999999.99; por encima SQL redondea o falla.
+    CONSTRAINT CK_Servicio_Precio CHECK (precio IS NOT NULL AND precio BETWEEN 0 AND 99999999.99),
+    CONSTRAINT CK_Servicio_Duracion CHECK (duracion_minutos BETWEEN 1 AND 480)
 );
 
 CREATE TABLE HorarioLaboral (
@@ -44,7 +62,9 @@ CREATE TABLE HorarioLaboral (
     idProfesional INT REFERENCES Profesional(idProfesional),
     diaSemana INT,
     horaEntrada TIME(0),
-    horaSalida TIME(0)
+    horaSalida TIME(0),
+    CONSTRAINT CK_Horario_Dia CHECK (diaSemana BETWEEN 0 AND 6),
+    CONSTRAINT CK_Horario_Rango CHECK (horaEntrada IS NOT NULL AND horaSalida IS NOT NULL AND horaEntrada < horaSalida)
 );
 
 CREATE TABLE Turno (
@@ -58,14 +78,24 @@ CREATE TABLE Turno (
     horaFin AS DATEADD(minute, duracionReal, horaInicio),
     precioTotal DECIMAL(10, 2),
     telefono VARCHAR(20),
-    estado VARCHAR(20) DEFAULT 'Confirmado'
+    estado VARCHAR(20) DEFAULT 'Confirmado',
+    CONSTRAINT CK_Turno_Estado CHECK (estado IN ('Confirmado', 'Completado', 'NoSePresento', 'Cancelado')),
+    CONSTRAINT CK_Turno_Duracion CHECK (duracionReal BETWEEN 1 AND 480),
+    CONSTRAINT CK_Turno_Precio CHECK (precioTotal IS NOT NULL AND precioTotal >= 0),
+    -- Teléfono sin CHECK: hay turnos históricos con valores inválidos.
+    CONSTRAINT CK_Turno_Fecha CHECK (fecha IS NOT NULL)
 );
 
 CREATE TABLE BloqueoHorario (
     idBloqueo      INT IDENTITY(1,1) PRIMARY KEY,
     idProfesional  INT REFERENCES Profesional(idProfesional),
     fecha          DATE,
-    hora           VARCHAR(5)
+    hora           VARCHAR(5),
+    CONSTRAINT CK_Bloqueo_Fecha CHECK (fecha IS NOT NULL),
+    CONSTRAINT CK_Bloqueo_Hora CHECK (
+        hora IS NULL OR
+        (LEN(hora) = 5 AND hora LIKE '[0-2][0-9]:[0-5][0-9]' AND LEFT(hora, 2) <= '23')
+    )
 );
 
 insert into Administrador

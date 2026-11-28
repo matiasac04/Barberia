@@ -6,16 +6,16 @@
 //   const app = express()            → L63
 //   app.set("trust proxy", 1)        → L81
 //   helmet()                         → L89
-//   cors()                           → L97
-//   express.json()                   → L102
-//   limiter (global 300/15 min)      → L106
-//   authLimiter (login/registro/recuperar/restablecer) → L125
-//   rutas montadas (5 routers)       → L147
-//   middleware 404                   → L155
-//   middleware 500                   → L163
-//   const PORT                       → L174
-//   app.listen + pre-calentado       → L176
-//   module.exports = app             → L191
+//   cors()                           → L90
+//   express.json()                   → L125
+//   limiter (global 300/15 min)      → L129
+//   authLimiter (login/auth google/registro/recuperar/restablecer) → L149
+//   rutas montadas (5 routers)       → L171
+//   middleware 404                   → L179
+//   middleware 500                   → L187
+//   const PORT                       → L198
+//   app.listen + pre-calentado       → L200
+//   module.exports = app             → L215
 // ═══════════════════════════════════════════════════════════════════
 // server/index.js — PUNTO DE ENTRADA DEL BACKEND (Express)
 // ═══════════════════════════════════════════════════════════════════
@@ -33,8 +33,8 @@
 //   cors    → permite que el frontend (otro origen) consuma la API
 //   json    → parsea body JSON a req.body
 //   limiter → frena abuso: máx 300 requests por IP cada 15 min (global)
-//   authLimiter → más estricto en /login, /registro, /recuperar y
-//     /restablecer: 20 por 15 min (fuerza bruta y spam de mails)
+//   authLimiter → más estricto en /login, /auth/google, /registro,
+//     /recuperar y /restablecer: 20 por 15 min (fuerza bruta y spam)
 //
 // RUTAS: se montan sin prefijo, cada archivo define sus propios paths
 // (rutasSesion, rutasClientes, rutasTurnos, rutasProfesionales, rutasServicios).
@@ -143,8 +143,9 @@ const limiter = rateLimit({
 app.use(limiter);
 
 // Rate limit para AUTENTICACIÓN: 20 intentos / 15 min por IP en /login,
-// /registro, /recuperar y /restablecer. Mucho más estricto: frena ataques de
-// fuerza bruta a contraseñas y el spam de mails de recuperación.
+// /auth/google, /registro, /recuperar y /restablecer. Mucho más estricto:
+// frena ataques de fuerza bruta a contraseñas y el spam de mails. /auth/google
+// entra acá porque también recibe un token que el servidor tiene que verificar.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
@@ -162,7 +163,7 @@ const authLimiter = rateLimit({
 // /restablecer porque recibe una contraseña nueva (mismo riesgo de fuerza
 // bruta que el login). Si algún día aparece otro endpoint que reciba
 // contraseñas, hay que sumarlo acá o queda sin freno.
-app.use(["/login", "/registro", "/recuperar", "/restablecer"], authLimiter);
+app.use(["/login", "/auth/google", "/registro", "/recuperar", "/restablecer"], authLimiter);
 
 // ── Rutas ─────────────────────────────────────────────
 // Cada router se registra con app.use sin prefijo. El path final de cada
