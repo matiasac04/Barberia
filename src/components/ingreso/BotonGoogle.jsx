@@ -57,7 +57,9 @@ function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
         // Google inyecta su iframe en el div; el ancho se ajusta al card.
         const ancho = Math.min(320, Math.floor(contenedor.current.clientWidth) || 320);
         window.google.accounts.id.renderButton(contenedor.current, {
-          theme: 'outline', size: 'large', text: 'continue_with', locale: 'es', width: ancho,
+          // filled_black combine con el tema oscuro dorado; Google no permite
+          // otros colores. Rectangular para igualar el resto de los botones.
+          theme: 'filled_black', shape: 'rectangular', size: 'large', text: 'continue_with', locale: 'es', width: ancho,
         });
         setEstado('listo');
       })

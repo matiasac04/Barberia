@@ -95,8 +95,9 @@
 .auth-submit.secondary:hover { background: var(--card-strong); border-color: var(--line-strong); }
 .auth-submit.tertiary { background: rgba(230, 178, 84, 0.08); color: var(--gold-soft); border: 1px solid var(--line); }
 .auth-submit.tertiary:hover { background: rgba(230, 178, 84, 0.14); }
-.auth-submit.google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #3b6fd4 0%, #2b4fa8 100%); color: #fff; box-shadow: 0 18px 30px rgba(43, 79, 168, 0.28); }
-.auth-submit.google:hover { box-shadow: 0 22px 36px rgba(43, 79, 168, 0.36); }
+/* Fallback sin Client ID: mismo espíritu oscuro que el botón filled_black. */
+.auth-submit.google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: var(--card-strong); color: var(--text-hi); border: 1px solid var(--line-strong); box-shadow: 0 18px 30px rgba(0, 0, 0, 0.32); }
+.auth-submit.google:hover { background: rgba(230, 178, 84, 0.12); border-color: var(--gold); }
 /* Contenedor del botón oficial de Google Identity Services. Google inyecta su
    iframe adentro; React solo dibuja el div y no toca lo que meter Google. */
 .google-slot { display: grid; justify-items: center; gap: 8px; }
