@@ -1,20 +1,15 @@
-// Turnero del cliente: asistente de 5 pasos; disponibilidad y validación en App.jsx.
 import { useEffect, useState } from 'react';
 import Calendario from './Calendario';
 import PieDePagina from '../comunes/PieDePagina';
 import Cabecera from '../comunes/Cabecera';
 import { horariosLibresDelDia, patronDelDia } from '../../utilidades/funciones';
-// iniciales: saca las iniciales del nombre (ej. "Juan Pérez" → "JP")
 const iniciales = (name) => name.split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-// esDiaCerrado: true si es domingo/lunes (patronDelDia devuelve null)
 const esDiaCerrado = (ds) => !patronDelDia(new Date(`${ds}T00:00:00`));
-// Lee el paso del asistente desde el hash (#paso-N). Fuera de 1..5, cae en 1.
 const leerPasoDesdeHash = () => {
   const m = window.location.hash.match(/^#paso-(\d)$/);
   const n = m ? Number(m[1]) : 1;
   return n >= 1 && n <= 5 ? n : 1;
 };
-// BarraPasos: barra de navegación del asistente (botones Volver / Siguiente)
 function BarraPasos({ onPrev, onNext }) {
   return (
     <div className="step-nav">
@@ -23,15 +18,9 @@ function BarraPasos({ onPrev, onNext }) {
     </div>
   );
 }
-// Componente tonto: recibe estado, setters y callbacks de App.jsx.
 function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActual, diaActual, currentUser, nombreCliente, telefonoCliente, bloqueosPorFecha, diaCalendarMax, diaCalendarMin, horariosDelDia, aviso, registrarTurno, cargandoDisponibilidad, proximosTurnos, cantidadOcupados, onCerrarSesion, onVerMisTurnos, horarioLaboral, profesionalSeleccionado, fechaSeleccionada, servicioSeleccionado, horaSeleccionada, horaEstaOcupada, servicios, setNombreCliente, setTelefonoCliente, setProfesionalSeleccionado, setFechaSeleccionada, setServicioSeleccionado, setHoraSeleccionada, enviando, horariosFijos, turnosOcupados, horariosNoDisponibles }) {
-  // ── Estado del asistente móvil ──────────────────────
-  // pasoActual: 1..5; en desktop se ven todos por CSS.
   const [pasoActual, setPasoActual] = useState(leerPasoDesdeHash);
-  // infoVisible: panel "Cómo funciona" colapsable.
   const [infoVisible, setInfoVisible] = useState(false);
-  // ── Historial del asistente ────────────────────────
-  // El hash #paso-N hace que "atrás" navegue entre pasos sin salir de la app.
   useEffect(() => {
     const inicial = leerPasoDesdeHash();
     try { history.replaceState({ paso: inicial }, '', `#paso-${inicial}`); } catch {}
@@ -39,40 +28,29 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
-  // irAlPaso: cambia el paso y empuja el hash #paso-N.
   const irAlPaso = (n) => {
     if (n === pasoActual) return;
     setPasoActual(n);
     try { history.pushState({ paso: n }, '', `#paso-${n}`); } catch {}
   };
-  // ── Lógica derivada del día y profesionales ────────
-  // Guardia: sin catálogos cargados, no renderiza nada.
   if (!profesionalActual || !servicioActual) return null;
-  // diaCerrado: domingo/lunes; acá solo muestra el aviso.
   const diaCerrado = diaActual.id === 'dom';
-  // 60' ocupa dos slots de 30': evita ofrecer horas solapadas.
   const duracionSeleccionada = Number(servicioActual?.durationMinutes) > 0 ? Number(servicioActual.durationMinutes) : 30;
-  // cantidadLibres: libres por barbero en el día elegido (subtítulo del paso 3).
   const cantidadLibres = (bid) => (diaCerrado ? 0 : horariosLibresDelDia(turnosOcupados, bid, fechaSeleccionada, horariosFijos, bloqueosPorFecha, horarioLaboral, duracionSeleccionada).length);
-  // ── Render de la pantalla ─────────────────────────
   return (
     <main className="simple-page">
       <Cabecera />
-      {/* Barra superior: sesión, cerrar sesión y mis turnos. */}
       <section className="simple-card client-topbar">
         <div><h2>Turnero del cliente</h2><p>Reservá en pocos pasos y gestioná tus turnos cuando quieras.{currentUser ? ` Sesión activa: ${currentUser.email}.` : ''}</p></div>
         <button type="button" className="client-logout" onClick={onCerrarSesion}>Cerrar sesión</button>
         <button type="button" className="client-secondary-action" onClick={onVerMisTurnos}>Ver mis turnos</button>
       </section>
       <section className="simple-layout">
-        {/* "Cómo funciona" colapsable, datos del local y último turno. */}
         <article className="simple-card">
           <div className="info-head">
             <h2>Cómo funciona</h2>
-            {/* aria-expanded anuncia si el panel está abierto. */}
             <button type="button" className="info-toggle" aria-expanded={infoVisible} onClick={() => setInfoVisible((v) => !v)}>{infoVisible ? 'Ver menos' : 'Ver más'}</button>
           </div>
-          {/* Clase 'open' muestra/oculta el panel según infoVisible. */}
           <div className={`info-body${infoVisible ? ' open' : ''}`}>
             <div className="step-list">
               <div><strong>1.</strong><span>Elegí el servicio.</span></div>
@@ -81,7 +59,6 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
               <div><strong>4.</strong><span>Tocá un horario libre.</span></div>
               <div><strong>5.</strong><span>Completá tus datos y confirmá.</span></div>
             </div>
-            {/* Regla visible: martes a sábado, hasta 30 días. */}
             <p className="calendar-hint">Abrimos de martes a sábado. Domingos y lunes no trabajamos. Podés reservar con hasta 30 días de anticipación.</p>
             <div className="simple-summary-box">
               <h3>El local</h3>
@@ -89,30 +66,23 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
               <p>WhatsApp: 341 227-2301</p>
               <p>De martes a sábado.</p>
               <p><a className="local-link" href="https://instagram.com/barberia" target="_blank" rel="noopener noreferrer">Instagram: @barberia</a></p>
-              {/* Mapa diferido con loading="lazy". */}
               <iframe className="local-map" src="https://maps.google.com/maps?q=Av.%20Pellegrini%201234%2C%20Rosario%2C%20Santa%20Fe&z=15&output=embed" title="Mapa de la barbería" loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" />
             </div>
             <div className="simple-summary-box">
               <h3>Último turno confirmado</h3>
-              {/* Primer turno pendiente, o mensaje de lista vacía. */}
               {proximosTurnos[0] ? <p>{proximosTurnos[0].nombreCliente} con {proximosTurnos[0].nombreProfesional} el {proximosTurnos[0].etiquetaDia} a las {proximosTurnos[0].hora}.</p> : <p>Aún no hay reservas confirmadas.</p>}
             </div>
           </div>
         </article>
-        {/* Asistente: barra de progreso + 5 pasos. */}
         <article className="simple-card">
           <div className="simple-section-head">
             <h2>Reservar turno</h2>
-            {/* Contador de horarios libres del día/barbero seleccionados. */}
             <span>{horariosLibres.length === 0 ? 'Sin horarios libres' : `${horariosLibres.length} horarios libres`}</span>
           </div>
-          {/* Barra de progreso visual del asistente (decorativa, aria-hidden). */}
           <div className="step-progress" aria-hidden="true">
             <span className="step-progress-label">Paso {pasoActual} de 5</span>
-            {/* Ancho = pasoActual / 5. */}
             <span className="step-progress-bar"><i style={{ width: `${(pasoActual / 5) * 100}%` }} /></span>
           </div>
-          {/* PASO 1: elegir servicio. */}
           <div className={`simple-group step-panel${pasoActual === 1 ? ' is-active' : ''}`} data-step="1">
             <div className="step-label"><span className="step-badge">1</span><label>Elegí el servicio</label></div>
             <div className="chip-grid service-grid">
@@ -123,18 +93,14 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
                 </button>
               ))}
             </div>
-            {/* Primer paso: solo "Siguiente". */}
             <BarraPasos onNext={() => irAlPaso(2)} />
           </div>
-          {/* PASO 2: elegir día; getFreeCount colorea cada fecha. */}
           <div className={`simple-group step-panel${pasoActual === 2 ? ' is-active' : ''}`} data-step="2">
             <div className="step-label"><span className="step-badge">2</span><label>Elegí el día</label></div>
             <Calendario selectedDate={fechaSeleccionada} onSelectDate={setFechaSeleccionada} minDate={diaCalendarMin} maxDate={diaCalendarMax} totalSlots={horariosDelDia.length} getFreeCount={(ds) => (esDiaCerrado(ds) ? null : horariosLibresDelDia(turnosOcupados, profesionalSeleccionado, ds, horariosFijos, bloqueosPorFecha, horarioLaboral, duracionSeleccionada).length)} />
             <p className="calendar-hint">Cada día muestra cuántos horarios quedan libres. Los domingos y lunes están cerrados.</p>
-            {/* Volver al paso 1 o avanzar al 3. */}
             <BarraPasos onPrev={() => irAlPaso(1)} onNext={() => irAlPaso(3)} />
           </div>
-          {/* PASO 3: elegir barbero (avatar + libres del día). */}
           <div className={`simple-group step-panel${pasoActual === 3 ? ' is-active' : ''}`} data-step="3">
             <div className="step-label"><span className="step-badge">3</span><label>Elegí el barbero</label></div>
             <div className="chip-grid">
@@ -147,7 +113,6 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
             </div>
             <BarraPasos onPrev={() => irAlPaso(2)} onNext={() => irAlPaso(4)} />
           </div>
-          {/* PASO 4: cerrado / sin libres / chips con ocupados deshabilitados. */}
           <div className={`simple-group step-panel${pasoActual === 4 ? ' is-active' : ''}`} data-step="4">
             <div className="step-label"><span className="step-badge">4</span><label>Elegí el horario</label></div>
             {diaCerrado ? (
@@ -158,19 +123,15 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
               <>
                 <div className="chip-grid hours-grid">
                   {horariosDelDia.map((slot) => {
-                    // taken: ocupado, bloqueado o pasado (lo decide App.jsx).
                     const taken = horariosNoDisponibles.includes(slot);
-                    // 'occupied' tacha el chip; disabled evita elegirlo.
                     return <button key={slot} type="button" aria-pressed={horaSeleccionada === slot} className={`simple-chip ${horaSeleccionada === slot ? 'selected' : ''} ${taken ? 'occupied' : ''}`} disabled={taken || cargandoDisponibilidad} onClick={() => setHoraSeleccionada(slot)}>{slot}</button>;
                   })}
                 </div>
-                {/* Hint de carga o de horarios tachados. */}
                 {cargandoDisponibilidad ? <p className="hours-hint">Cargando disponibilidad...</p> : <p className="hours-hint">Los horarios tachados ya están ocupados para {profesionalActual.name} ese día.</p>}
               </>
             )}
             <BarraPasos onPrev={() => irAlPaso(3)} onNext={() => irAlPaso(5)} />
           </div>
-          {/* PASO 5: datos + confirmar; registrarTurno valida y hace POST. */}
           <div className={`simple-group step-panel${pasoActual === 5 ? ' is-active' : ''}`} data-step="5">
             <div className="step-label"><span className="step-badge">5</span><label>Completá tus datos y confirmá</label></div>
             <form className="simple-form" onSubmit={registrarTurno}>
@@ -184,20 +145,15 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
                 value={telefonoCliente}
                 onChange={(e) => setTelefonoCliente(e.target.value.replace(/\D/g, ''))}
               />
-              {/* disabled={enviando} evita doble submit. */}
               <button className="simple-submit" type="submit" disabled={enviando}>{enviando ? 'Confirmando...' : 'Confirmar turno'}</button>
             </form>
-            {/* Último paso: solo "Volver". */}
             <BarraPasos onPrev={() => irAlPaso(4)} />
           </div>
-          {/* Mensaje de éxito/error del turno (aviso viene de App.jsx). */}
           <div className={`simple-feedback ${aviso.type}`}>{aviso.message}</div>
         </article>
-        {/* Resumen: estado, datos elegidos, próximos turnos y estadísticas. */}
         <article className="simple-card">
           <div className="simple-section-head">
             <h2>Resumen de tu turno</h2>
-            {/* Estado actual: sin elegir / ocupado / disponible. */}
             <span>{!horaSeleccionada ? 'Sin elegir' : horaEstaOcupada ? 'Ocupado' : 'Disponible'}</span>
           </div>
           <ul className="simple-summary-list">
@@ -209,14 +165,12 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
           </ul>
           <div className="simple-summary-box">
             <h3>Tus próximos turnos</h3>
-            {/* Turnos futuros o mensaje de lista vacía. */}
             {proximosTurnos.length > 0 ? (
               <div className="recent-list">
                 {proximosTurnos.map((b) => <div key={b.id}><strong>{b.nombreCliente}</strong><span>{b.nombreProfesional} · {b.nombreServicio} · {b.etiquetaDia} {b.hora}</span></div>)}
               </div>
             ) : <p>No tenés turnos próximos todavía.</p>}
           </div>
-          {/* Próximos turnos y ocupados del día. */}
           <div className="stats-row">
             <div><strong>{proximosTurnos.length}</strong><span>Próximos</span></div>
             <div><strong>{cantidadOcupados}</strong><span>Horas ocupadas del día</span></div>

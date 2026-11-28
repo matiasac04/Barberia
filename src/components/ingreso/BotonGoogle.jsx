@@ -1,10 +1,8 @@
-// Botón oficial de Google Identity Services: entrega el credential a App.jsx.
 import { useEffect, useRef, useState } from 'react';
 
 const ID_SCRIPT = 'google-identity-services';
 const URL_SCRIPT = 'https://accounts.google.com/gsi/client';
 
-// cargarScript(): inyecta el script una sola vez y espera a window.google.
 function cargarScript() {
   if (window.google?.accounts?.id) return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -27,13 +25,12 @@ function cargarScript() {
 
 function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
   const contenedor = useRef(null);
-  // Callbacks en ref: evita reinicializar GIS en cada render.
   const callbacks = useRef({ onCredential, onError });
   callbacks.current = { onCredential, onError };
   const [estado, setEstado] = useState(clientId ? 'cargando' : 'sin-configurar');
 
   useEffect(() => {
-    if (!clientId) return;  // sin ID, se muestra el botón de "sin configurar"
+    if (!clientId) return;  
     let cancelado = false;
     setEstado('cargando');
     cargarScript()
@@ -41,12 +38,10 @@ function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
         if (cancelado || !contenedor.current) return;
         window.google.accounts.id.initialize({
           client_id: clientId,
-          // respuesta.credential es el ID token de Google. NO se guarda acá.
           callback: (respuesta) => {
             if (respuesta?.credential) callbacks.current.onCredential(respuesta.credential);
             else callbacks.current.onError('Google no devolvió los datos de la cuenta. Volvé a intentar.');
           },
-          // Se dispara si la ventana emergente falla o el usuario la cierra.
           error_callback: (error) => {
             const mensaje = error?.type === 'popup_closed_by_user'
               ? 'Cerraste la ventana de Google antes de terminar el ingreso.'
@@ -54,11 +49,8 @@ function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
             callbacks.current.onError(mensaje);
           },
         });
-        // Google inyecta su iframe en el div; el ancho se ajusta al card.
         const ancho = Math.min(320, Math.floor(contenedor.current.clientWidth) || 320);
         window.google.accounts.id.renderButton(contenedor.current, {
-          // filled_black combine con el tema oscuro dorado; Google no permite
-          // otros colores. Rectangular para igualar el resto de los botones.
           theme: 'filled_black', shape: 'rectangular', size: 'large', text: 'continue_with', locale: 'es', width: ancho,
         });
         setEstado('listo');
@@ -69,7 +61,6 @@ function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
     return () => { cancelado = true; };
   }, [clientId]);
 
-  // Sin Client ID: botón visual igual al de siempre, pero avisa en vez de entrar.
   if (!clientId) return (
     <button className="auth-submit google" type="button" onClick={onSinConfigurar}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -86,7 +77,6 @@ function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
     <div className="google-slot">
       <div ref={contenedor} className="google-slot-boton" aria-busy={estado === 'cargando'} />
       {estado === 'cargando' && <span className="google-slot-estado">Cargando Google...</span>}
-      {/* El error se reporta una sola vez, con onError, en el aviso del card. */}
     </div>
   );
 }

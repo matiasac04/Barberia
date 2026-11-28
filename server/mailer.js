@@ -1,9 +1,6 @@
-// server/mailer.js — envío de mails (turnos y recuperación de contraseña).
 require("dotenv").config();
 const nodemailer = require("nodemailer");
 
-// Escapa todo lo que entra al HTML: el nombre se edita en PATCH /turnos/:id.
-// Las comillas importan porque el enlace va dentro de href="...".
 const escaparHtml = (valor) => String(valor ?? "")
   .replace(/&/g, "&amp;")
   .replace(/</g, "&lt;")
@@ -11,26 +8,19 @@ const escaparHtml = (valor) => String(valor ?? "")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#39;");
 
-// Transporter reutilizable; crearlo NO valida credenciales (undefined pasa).
-// enviarMail() las chequea al enviar.
 const transporter = nodemailer.createTransport({
-  // "gmail" resuelve SMTP + TLS en 465; otro proveedor requiere host/port/secure.
   service: "gmail",
   auth: {
-    // App Password de 16 caracteres, NO la contraseña de la cuenta (Gmail la bloquea).
-    // Credenciales en .env; si se filtran, cualquiera puede mandar mails.
     user: process.env.GMAIL_USER,
     pass: process.env.GMAIL_APP_PASS,
   },
 });
 
-// Envía por Gmail; si faltan credenciales, lanza y el llamador lo loguea.
 async function enviarMail({ para, asunto, html }) {
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASS) {
     throw new Error("Faltan GMAIL_USER / GMAIL_APP_PASS en el .env del server.");
   }
   await transporter.sendMail({
-    // from debe ser la misma cuenta autenticada; el nombre visible es decorativo.
     from: `"Barberia" <${process.env.GMAIL_USER}>`,
     to: para,
     subject: asunto,
@@ -38,7 +28,6 @@ async function enviarMail({ para, asunto, html }) {
   });
 }
 
-// Fecha legible es-AR; el 'T00:00:00' evita correr un día por zona horaria.
 function formatearFecha(fecha) {
   return new Intl.DateTimeFormat("es-AR", {
     weekday: "long",
@@ -48,18 +37,14 @@ function formatearFecha(fecha) {
   }).format(new Date(`${fecha}T00:00:00`));
 }
 
-// HTML del mail de confirmación: tabla con servicio, profesional, fecha, hora y total.
 function htmlConfirmacionTurno({ cliente, servicio, profesional, fecha, hora, precio, duracion }) {
   const fechaLegible = formatearFecha(fecha);
-  // Number(precio): SQL devuelve DECIMAL como texto y sin esto Intl no formatea.
-  // minimumFractionDigits 0 → "$15.000" (los precios se manejan enteros).
   const precioArs = Number(precio).toLocaleString("es-AR", {
     style: "currency",
     currency: "ARS",
     minimumFractionDigits: 0,
   });
 
-  // Estilos inline + tablas: Gmail recorta <style> y Outlook ignora CSS moderno.
   return `
   <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; padding:24px;">
     <div style="max-width:520px; margin:auto; background:#ffffff; border-radius:8px; padding:32px; color:#222222;">
@@ -80,8 +65,6 @@ function htmlConfirmacionTurno({ cliente, servicio, profesional, fecha, hora, pr
   </div>`;
 }
 
-// HTML del link de recuperación; enlace ya armado en rutasSesion.js.
-// Mismo criterio: inline, una columna y un botón como acción principal.
 function htmlRecuperacionPassword({ nombre, enlace }) {
   return `
   <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; padding:24px;">
@@ -97,5 +80,4 @@ function htmlRecuperacionPassword({ nombre, enlace }) {
   </div>`;
 }
 
-// enviarMail dispara el envío; los html* arman el cuerpo; formatearFecha, la fecha.
 module.exports = { enviarMail, htmlConfirmacionTurno, htmlRecuperacionPassword, formatearFecha };
