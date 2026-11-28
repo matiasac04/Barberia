@@ -51,7 +51,7 @@ function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
         });
         const ancho = Math.min(320, Math.floor(contenedor.current.clientWidth) || 320);
         window.google.accounts.id.renderButton(contenedor.current, {
-          theme: 'filled_black', shape: 'rectangular', size: 'large', text: 'continue_with', locale: 'es', width: ancho,
+          theme: 'outline', shape: 'rectangular', size: 'large', text: 'continue_with', locale: 'es', width: ancho,
         });
         setEstado('listo');
       })

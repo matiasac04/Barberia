@@ -74,10 +74,9 @@ mi-barberia/
 │     ├─ rutasTurnos.js         # disponibilidad, reservar, cancelar, editar (el más grande)
 │     ├─ rutasProfesionales.js  # CRUD profesionales + horarios + bloqueos
 │     └─ rutasServicios.js      # CRUD servicios
-├─ BD/
-│  ├─ TurnosBarberia.sql         # Esquema de la base
-│  └─ turnosbarberia.somee.sql   # script de la BD en Somee
-└─ GOOGLE_LOGIN.md               # Guía para configurar el login con Google
+└─ BD/
+   ├─ TurnosBarberia.sql         # Esquema de la base
+   └─ turnosbarberia.somee.sql   # script de la BD en Somee
 ```
 
 ---
@@ -133,7 +132,7 @@ Para el login con Google **no hicieron falta columnas nuevas**: se busca o crea 
 - **Problema real resuelto - pool de conexiones**: la base en la nube tarda ~2,4 s en conectar y corta conexiones inactivas; se resuelve con pool + ping cada 5 s + promesa compartida (`reconociendo`) para que 6 requests paralelos usen **una sola** conexión.
 - **Carga inicial en paralelo** con `Promise.allSettled` (si una request falla, las demás igual cargan) y botón de **Reintentar**.
 - **Auto-refresco** de "Mis turnos" cada 20 s y al volver a la pestaña.
-- **Login con Google**: implementado de verdad (botón oficial de GIS + verificación del ID token en el backend). El Client ID ya está cargado en `VITE_GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_ID` en local; en Vercel hay que cargarlo en ambos proyectos. Guía completa en `GOOGLE_LOGIN.md`.
+- **Login con Google**: implementado de verdad (botón oficial de GIS + verificación del ID token en el backend). El Client ID ya está cargado en `VITE_GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_ID` en local y en ambos proyectos de Vercel. Guía completa en la carpeta de estudio (`E:\Estudiar_PP2\GOOGLE_LOGIN.md`).
 - **Deploy**: frontend y backend en Vercel conectados por Git; cada push a `main` despliega ambos. Repo **público** a propósito (plan Hobby).
 
 ---
@@ -147,6 +146,6 @@ npm install; npm run dev        # http://localhost:5173
 # Backend (otra terminal)
 cd server; npm install; npm start   # http://localhost:3000
 ```
-Requiere SQL Server accesible y `server/.env` con las credenciales. Para Google, además, `VITE_GOOGLE_CLIENT_ID` en `.env` y `GOOGLE_CLIENT_ID` en `server/.env` (mismo valor; ver `GOOGLE_LOGIN.md`). `npm run lint` corre oxlint; no hay tests.
+Requiere SQL Server accesible y `server/.env` con las credenciales. Para Google, además, `VITE_GOOGLE_CLIENT_ID` en `.env` y `GOOGLE_CLIENT_ID` en `server/.env` (mismo valor; ver `E:\Estudiar_PP2\GOOGLE_LOGIN.md`). `npm run lint` corre oxlint; no hay tests.
 
 **En una frase**: es un turnero full-stack hecho con React + Vite en el front, Express + SQL Server en el back, con autenticación JWT por roles, validaciones de negocio duplicadas en cliente y servidor, y despliegue gratuito en Vercel.

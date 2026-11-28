@@ -68,7 +68,7 @@ GMAIL_APP_PASS=<contraseña-de-aplicación-de-gmail>
 
 **El `GOOGLE_CLIENT_ID` debe ser el mismo en los dos archivos.** Si falta, el botón sigue visible pero avisa que Google no está configurado: nunca simula un ingreso. El *Client secret* de Google no se usa ni se guarda.
 
-En Vercel se cargan las mismas variables en cada proyecto (front: `VITE_*`; back: el resto). Las `VITE_*` se inyectan en el build, así que cambiarlas exige un redeploy. La guía completa está en [`GOOGLE_LOGIN.md`](GOOGLE_LOGIN.md).
+En Vercel se cargan las mismas variables en cada proyecto (front: `VITE_*`; back: el resto). Las `VITE_*` se inyectan en el build, así que cambiarlas exige un redeploy. La guía completa quedó en la carpeta de estudio (`E:\Estudiar_PP2\GOOGLE_LOGIN.md`).
 
 ---
 
@@ -171,8 +171,7 @@ mi-barberia/
 │  └─ rutas/            rutasSesion, rutasClientes, rutasTurnos, rutasProfesionales, rutasServicios
 ├─ BD/                   TurnosBarberia.sql y turnosbarberia.somee.sql
 ├─ AGENTS.md             # convenciones y reglas del repo
-├─ RESUMEN.md            # resumen técnico
-└─ GOOGLE_LOGIN.md       # configuración de Google y Vercel
+└─ RESUMEN.md            # resumen técnico
 ```
 
 ---
@@ -260,7 +259,7 @@ Cada push a `main` despliega ambos. El repo es público a propósito (plan Hobby
 
 Los comentarios largos de "cómo funciona cada cosa" se movieron a `E:\Estudiar_PP2`: hay un `.md` por archivo fuente (por ejemplo `App.jsx.md` explica `src/App.jsx`, `rutasTurnos.js.md` explica `server/rutas/rutasTurnos.js`) y un `README.md` con el orden de lectura. El código del repo quedó con comentarios cortos y normales.
 
-Dentro del repo, para profundizar: [`RESUMEN.md`](RESUMEN.md), [`AGENTS.md`](AGENTS.md) y [`GOOGLE_LOGIN.md`](GOOGLE_LOGIN.md).
+Dentro del repo, para profundizar: [`RESUMEN.md`](RESUMEN.md) y [`AGENTS.md`](AGENTS.md). La guía de Google está en la carpeta de estudio (`E:\Estudiar_PP2\GOOGLE_LOGIN.md`).
 
 ---
 
@@ -271,7 +270,7 @@ Dentro del repo, para profundizar: [`RESUMEN.md`](RESUMEN.md), [`AGENTS.md`](AGE
 | La app no carga datos | Backend apagado o `VITE_API_URL` mal cargado (reiniciá Vite). |
 | `401` al entrar | Token vencido (1 h) o `JWT_SECRET` distinto entre arranques. |
 | `429` | Rate limit: 300/15 min global o 20/15 min en auth. |
-| El botón de Google avisa que falta configuración (o la consola muestra `GSI_LOGGER: origin not allowed`) | Falta `VITE_GOOGLE_CLIENT_ID` o `http://localhost:5173` no está en **Orígenes JavaScript autorizados** del Client ID en Google Cloud (ver `GOOGLE_LOGIN.md`, paso 5). Si ya está, confirmá que es **el mismo Client ID** que usa la app, que el cliente es de tipo **Aplicación web** y que el origen no tiene barra final ni `/*`. |
+| El botón de Google avisa que falta configuración (o la consola muestra `GSI_LOGGER: origin not allowed`) | Falta `VITE_GOOGLE_CLIENT_ID` o `http://localhost:5173` no está en **Orígenes JavaScript autorizados** del Client ID en Google Cloud (ver `E:\Estudiar_PP2\GOOGLE_LOGIN.md`, paso 5). Si ya está, confirmá que es **el mismo Client ID** que usa la app, que el cliente es de tipo **Aplicación web** y que el origen no tiene barra final ni `/*`. |
 | `503` en `/auth/google` | Falta `GOOGLE_CLIENT_ID` en `server/.env`. |
 | El mail de recuperación no llega | Revisá `GMAIL_USER`, `GMAIL_APP_PASS` y la carpeta de spam. |
 | Un horario aparece ocupado y no hay turno | Puede ser un bloqueo del admin (`hora = NULL` significa día completo). |
