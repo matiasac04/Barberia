@@ -11,8 +11,8 @@ El botón **"Continuar con Google"** hace OAuth real con Google Identity Service
 ```
 [ Login ] → BotonGoogle.jsx → script oficial de Google → elegís tu cuenta
           → Google devuelve un "credential" (ID token firmado por Google)
-          → src/App.jsx: loginConGoogle(credential)
-          → src/servicios/api.js: POST /auth/google
+          → src/App.jsx: ingresarConGoogle(credential)
+          → src/servicios/api.js: loginConGoogle() → POST /auth/google
           → server/rutas/rutasSesion.js:
                 verifyIdToken(credential, audience=GOOGLE_CLIENT_ID)
                 → busca o crea un Cliente por email
@@ -51,7 +51,7 @@ Puntos clave:
 3. **Pantalla de consentimiento de OAuth**: elegí *Externo* y completá:
    - Nombre de la app: `Qué cortecito`
    - Correo de asistencia: tu mail
-   - Dominios autorizados: `vercel.app` (y `localhost` si te lo pide)
+   - Dominios autorizados: `vercel.app` (y `localhost` si te lo pide). Lo que GIS exige de verdad son los **Orígenes JavaScript autorizados** del paso 5.
    - Mientras el proyecto esté *En prueba*, agregá tu mail en **Usuarios de prueba**. Si no, Google no te deja entrar con tu cuenta.
 4. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web**.
 5. En **Orígenes JavaScript autorizados** agregá, uno por línea:
@@ -100,10 +100,12 @@ Si falta el ID, el botón sigue visible pero al tocarlo avisa que Google no est�
 | Síntoma | Causa / solución |
 |---|---|
 | El botón no aparece y dice "Google no está disponible" | Falta `VITE_GOOGLE_CLIENT_ID`, se bloqueó el script de Google o el origen no está autorizado. Mirá la consola del navegador. |
-| `Error 400: redirect_uri_mismatch` o `invalid_client` | El dominio desde el que abrís la app no está en **Orígenes JavaScript autorizados**. |
+| `GSI_LOGGER: The given origin is not allowed for the given client ID` y `403` en `/gsi/button` | Google rechaza el botón antes de mostrarlo. Confirmá que editaste **el mismo Client ID** que usa la app (el de `VITE_GOOGLE_CLIENT_ID`), que es de tipo **Aplicación web**, y que el origen es exactamente `http://localhost:5173` en **Orígenes JavaScript autorizados** (sin barra final, sin `/*` y sin `127.0.0.1`). Guardá y esperá un par de minutos antes de recargar. |
+| `Error 400: redirect_uri_mismatch` o `invalid_client` | El dominio desde el que abrís la app no está en **Orígenes JavaScript autorizados**; este proyecto usa el botón de GIS, no URIs de redirección. |
 | El backend responde `503: El acceso con Google no está configurado` | Falta `GOOGLE_CLIENT_ID` en el servidor (local `.env` o Vercel). |
 | `401: No se pudo verificar tu cuenta de Google` | El ID del front y del back no coinciden, o el token venció. Verificá los dos valores. |
 | `Google no confirmó el mail de la cuenta` | La cuenta de Google tiene el mail sin verificar. |
 | `429: Demasiados intentos` | Rate limit de 20/autenticación cada 15 min por IP. |
 | Entrás, pero no podés reservar | El cliente nuevo tiene teléfono vacío: completá el whatsapp en el formulario del turnero. |
 | Sesión cerrada al rato | El JWT dura 1 hora, igual que el login con contraseña: volvé a entrar. |
+| Google Cloud no deja iniciar sesión en el navegador integrado de OpenCode ("no es seguro") | Entrá a Google Cloud desde tu navegador habitual; los navegadores integrados en herramientas pueden ser bloqueados por Google. |

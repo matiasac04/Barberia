@@ -1,44 +1,9 @@
-// ═══════════════════════════════════════════════════════════════════
-// ÍNDICE DEL ARCHIVO — funciones y secciones (línea exacta)
-// ═══════════════════════════════════════════════════════════════════
-//   IniciarSesion() / banderas         → L43
-//   títulos / verClave / render        → L49/59/70
-//   Formulario registro                → L96
-//   Formulario recuperar / restablecer → L127/139
-//   Formulario login / botón Google    → L153/176
-// ═══════════════════════════════════════════════════════════════════
-// ═══════════════════════════════════════════════════════════════════
-// PANTALLA DE INICIO DE SESIÓN / REGISTRO / RECUPERACIÓN
-// ═══════════════════════════════════════════════════════════════════
-// ¿CÓMO FUNCIONA?
-//
-// Es la única pantalla visible cuando NO hay sesión activa (App.jsx lo
-// detecta: sin token o sin currentUser). Contiene CUATRO formularios en la
-// misma pantalla, elegidos por pantallaAcceso:
-//
-//   'ingreso'      → usuario/mail + contraseña → POST /login (Basic Auth)
-//   'registro'     → nombre, apellido, mail, contraseña, whatsapp → /registro
-//   'recuperar'    → mail → POST /recuperar (manda el link por correo)
-//   'restablecer'  → nueva contraseña + token del link → POST /restablecer
-//
-// onMostrarRegistro/onMostrarIngreso/onMostrarRecuperar cambian pantallaAcceso
-// en App.jsx. La pantalla 'restablecer' se abre sola cuando la URL trae
-// ?reset=<token> (el link que llega por mail).
-//
-// ingresarConGoogle: BotonGoogle.jsx obtiene el ID token y App.jsx lo envía al
-// backend, que lo verifica y crea la sesión JWT. Sin Client ID, el botón avisa.
-//
-// avisoAcceso muestra mensajes de éxito/error del proceso (vienen de App.jsx).
-// Todos los handlers y valores vienen por props desde App.jsx.
+// Acceso: ingreso, registro, recuperación y restablecer según pantallaAcceso.
 import { useState } from 'react';
 import PieDePagina from '../comunes/PieDePagina';
 import BotonGoogle from './BotonGoogle';
 import logoTijera from '../../assets/logo-tijera.svg';
-// Componente de autenticación: recibe de App.jsx qué formulario mostrar
-// (pantallaAcceso), los estados de los campos (correoIngreso, claveIngreso,
-// formularioRegistro, correoRecuperacion, claveNueva) y los handlers
-// (iniciarSesion, crearCuenta, pedirRecuperacion, cambiarClave, etc.).
-// No tiene lógica de validación propia; eso lo hace App.jsx en los handlers.
+// Recibe campos y handlers de App.jsx; la validación la hace App.jsx.
 function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta, ingresarConGoogle, googleClientId, googleSinConfigurar, falloGoogle, pedirRecuperacion, cambiarClave, correoIngreso, claveIngreso, correoRecuperacion, claveNueva, onMostrarIngreso, onMostrarRegistro, onMostrarRecuperar, formularioRegistro, setCorreoIngreso, setClaveIngreso, setCorreoRecuperacion, setClaveNueva, setFormularioRegistro }) {
   // Banderas de la pantalla activa: solo una puede ser true.
   const esRegistro = pantallaAcceso === 'registro';
@@ -53,13 +18,10 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
       : esRestablecer
         ? 'El link es válido por 1 hora y una sola vez. Elegí una clave nueva para tu cuenta.'
         : 'Accedé con tu mail y contraseña para entrar al sistema de turnos.';
-  // verClave: alterna el tipo del input de contraseña (password ↔ text)
-  // para la función "Mostrar contraseña".
+  // verClave: password ↔ text para "Mostrar contraseña".
   const [verClave, setVerClave] = useState(false);
 
-  // Bloque de aviso reutilizado por las 4 pantallas. role="alert" +
-  // aria-live="assertive" hacen que el lector de pantalla lo anuncie apenas
-  // cambia, sin que el usuario tenga que buscarlo.
+  // Aviso compartido; aria-live lo anuncia apenas cambia.
   const aviso = (
     <div className={`simple-feedback ${avisoAcceso.type}`} role="alert" aria-live="assertive">
       {avisoAcceso.message}
@@ -69,8 +31,7 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
   return (
     <main className="simple-page auth-page">
       <section className="simple-hero auth-shell">
-        {/* Columna izquierda: identidad de la barbería + copy promocional
-            (no cambia entre login y registro). */}
+        {/* Identidad y copy promocional. */}
         <div className="auth-copy">
           {/* Logo y nombre: preventDefault evita que el clic recargue la SPA. */}
           <a className="brand-lockup" href="/" onClick={(e) => e.preventDefault()}>
@@ -89,24 +50,19 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
             <li>Cancelá con 24 h de anticipación sin costo</li>
           </ul>
         </div>
-        {/* Formulario de REGISTRO: se muestra solo si esRegistro es true.
-            Al enviar llama crearCuenta (App.jsx valida y hace POST /registro). */}
+        {/* Registro: crearCuenta valida y hace POST /registro. */}
         {esRegistro ? (
           <form className="auth-card" onSubmit={crearCuenta}>
             <div className="auth-card-head"><div><h2>Crear cuenta</h2></div><p>Te pedimos los datos justos para dejar tu perfil listo.</p></div>
             {aviso}
             <div className="auth-fields register-fields">
-              {/* Cada input actualiza un campo del objeto formularioRegistro
-                  con spread (...p) para no pisar los demás campos. */}
+              {/* Spread (...p): no pisa los otros campos. */}
               <input type="text" placeholder="Nombre" maxLength={100} value={formularioRegistro.nombre} onChange={(e) => setFormularioRegistro((p) => ({ ...p, nombre: e.target.value }))} />
               <input type="text" placeholder="Apellido" maxLength={100} value={formularioRegistro.apellido} onChange={(e) => setFormularioRegistro((p) => ({ ...p, apellido: e.target.value }))} />
               <input type="email" placeholder="Mail" maxLength={150} value={formularioRegistro.email} onChange={(e) => setFormularioRegistro((p) => ({ ...p, email: e.target.value }))} />
-              {/* minLength/maxLength: validación nativa del navegador antes
-                  de enviar; el backend también valida la longitud. */}
+              {/* Validación nativa de longitud; el backend la repite. */}
               <input type="password" placeholder="Contraseña (mínimo 8 caracteres)" minLength={8} maxLength={72} value={formularioRegistro.password} onChange={(e) => setFormularioRegistro((p) => ({ ...p, password: e.target.value }))} />
-              {/* type="tel" + inputMode numérico: en el celular abre el teclado
-                  de números. El replace descarta letras o símbolos pegados; el
-                  backend vuelve a validar que sean solo dígitos. */}
+              {/* Teclado numérico; el replace descarta no dígitos. */}
               <input
                 type="tel"
                 inputMode="numeric"
@@ -122,7 +78,7 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
             <button className="auth-submit secondary" type="button" onClick={onMostrarIngreso}>Volver atrás</button>
           </form>
         ) : esRecuperar ? (
-          // Formulario de RECUPERACIÓN: pide el mail y dispara POST /recuperar.
+          // Recuperación: pide el mail y dispara POST /recuperar.
           <form className="auth-card" onSubmit={pedirRecuperacion}>
             <div className="auth-card-head"><div><h2>¿Olvidaste tu contraseña?</h2></div><p>Escribí el mail de tu cuenta y te enviamos un link para elegir una nueva.</p></div>
             {aviso}
@@ -133,8 +89,7 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
             <button className="auth-submit secondary" type="button" onClick={onMostrarIngreso}>Volver al login</button>
           </form>
         ) : esRestablecer ? (
-          // Formulario de NUEVA CONTRASEÑA: se llega desde el link del mail
-          // (?reset=<token>). El token lo guarda App.jsx y viaja en cambiarClave.
+          // Restablecer: token del link ?reset= guardado en App.jsx.
           <form className="auth-card" onSubmit={cambiarClave}>
             <div className="auth-card-head"><div><h2>Nueva contraseña</h2></div><p>Elegí una clave de al menos 8 caracteres para tu cuenta.</p></div>
             {aviso}
@@ -150,8 +105,7 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
           </form>
         ) : (
           <form className="auth-card" onSubmit={iniciarSesion}>
-            {/* Formulario de LOGIN: mail + contraseña → iniciarSesion
-                (App.jsx hace POST /login con Basic Auth y guarda el token). */}
+            {/* Login: iniciarSesion → POST /login con Basic Auth. */}
             <div className="auth-card-head"><div><h2>Entrá a tu cuenta</h2></div><p>Reservá y administrá tus turnos desde una sola pantalla.</p></div>
             {aviso}
             <div className="auth-fields">
@@ -169,9 +123,7 @@ function IniciarSesion({ pantallaAcceso, avisoAcceso, iniciarSesion, crearCuenta
             <button className="auth-submit primary" type="submit">Iniciar sesión</button>
             <button className="auth-submit secondary" type="button" onClick={onMostrarRegistro}>Registrarme</button>
             <span className="auth-divider">o</span>
-            {/* Botón de Google: con Client ID pintamos el botón oficial de
-                Google Identity Services; sin él, el propio componente muestra
-                el botón de siempre y avisa que falta configurar OAuth. */}
+            {/* Sin Client ID, BotonGoogle avisa en vez de simular ingreso. */}
             <BotonGoogle clientId={googleClientId} onCredential={ingresarConGoogle} onError={falloGoogle} onSinConfigurar={googleSinConfigurar} />
           </form>
         )}

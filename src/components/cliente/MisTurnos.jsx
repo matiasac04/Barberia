@@ -58,13 +58,11 @@ function MisTurnos({ calendarMax, calendarMin, sePuedeCancelar, currentUser, blo
                         <h4>Nuevo horario</h4>
                         {horariosLibres.length > 0 ? (
                           <div className="reschedule-slots">
-                            {/* Muestra solo los horarios libres (no los ocupados). */}
+                            {/* Solo horarios libres. */}
                             {horariosLibres.map((s) => <button key={s} type="button" className={`simple-chip ${horaReprogramar === s ? 'selected' : ''}`} onClick={() => setHoraReprogramar(s)}>{s}</button>)}
                           </div>
                         ) : <p className="slots-empty">No quedan horarios libres para este profesional ese día. Probá otra fecha.</p>}
-                        {/* Confirmar: deshabilitado si no hay hora elegida o
-                            si la fecha+hora son idénticas al turno actual (no
-                            tendría sentido reprogramar al mismo slot). */}
+                        {/* Requiere hora nueva distinta del turno actual. */}
                         <button className="simple-submit reschedule-save" type="button" disabled={!horaReprogramar || (fechaReprogramar === b.fecha && horaReprogramar === b.hora)} onClick={() => { onReprogramarTurno(b.id, fechaReprogramar, horaReprogramar); setTurnoAReprogramar(''); setFechaReprogramar(''); setHoraReprogramar(''); }}>Confirmar reprogramación</button>
                       </div>
                     ) : null}
@@ -74,8 +72,7 @@ function MisTurnos({ calendarMax, calendarMin, sePuedeCancelar, currentUser, blo
             </div>
           ) : <p className="bookings-empty">No tenés turnos pendientes. Reservá uno desde el turnero.</p>}
         </article>
-        {/* Panel de turnos expirados: historial de turnos que ya pasaron.
-            No tiene acciones (solo consulta). */}
+        {/* Expirados: historial, sin acciones. */}
         <article className="simple-card bookings-panel">
           <div className="simple-section-head"><h2>Turnos expirados</h2><span>{turnosExpirados.length}</span></div>
           {turnosExpirados.length > 0 ? (

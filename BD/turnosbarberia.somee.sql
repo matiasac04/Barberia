@@ -98,6 +98,9 @@ CREATE TABLE BloqueoHorario (
     )
 );
 
+-- Usuario de DEMOSTRACIÓN: contraseña provisoria en texto plano. El backend la
+-- convierte a hash bcrypt en el primer login; cambiala antes de usar la app
+-- fuera de la demo. No es una credencial real ni se debe reutilizar.
 insert into Administrador
 values('admin','123','admin','admin','admin@gmail.com')
 

@@ -15,37 +15,9 @@
     <title>Qué cortecito · Turnero</title>
   </head>
   <body>
-    <!--
-      Este comentario va ACÁ, adentro del body, y NO arriba del todo del archivo.
-      NO LO MUEVAS DE NUEVO ARRIBA: Vite inyecta su preamble de React Fast Refresh
-      entre el <!doctype html> y el <html> (alrededor del char 500). Si este
-      bloque estuviera en ese lugar, el navegador leería el preamble como texto
-      de comentario y no lo ejecutaría: quedaría sin
-      window.$RefreshReg$, cada .jsx tiraría "can't detect preamble", React no
-      montaría nada y la app se vería completamente en negro.
-
-      ────────────────────────────────────────────────────────────────
-      index.html — el ÚNICO archivo HTML de la app (Vite es una SPA: no hay
-      otras páginas, todo se renderiza con React dentro de #root).
-
-      ¿CÓMO FUNCIONA?
-      El navegador lee este HTML, que está VACÍO de contenido real: solo tiene
-      un div vacío con id "root". Después el script de tipo module carga
-      main.jsx, que es quien mete toda la interfaz adentro con React.
-
-      Lo que hay en el head son metadatos para el navegador y los buscadores:
-      - meta charset           → interpreta bien los acentos (español rioplatense)
-      - viewport               → que se vea bien en celular (sin zoom forzado)
-      - description / title    → cómo aparece la app en Google y en la pestaña
-      - theme-color            → el color de la barra del navegador en Android
-      - preconnect + tipografías → carga Outfit y Playfair Display; el preconnect
-                                 abre la conexión antes de pedir la fuente, para
-                                 que aparezcan más rápido.
-      - link rel="icon"        → el ícono de la pestaña (favicon.png)
-
-      OJO: React se encarga del body. No se escribe HTML de la app acá; todo
-      vive en los componentes JSX.
-    -->
+    <!-- OJO: este comentario va acá, NO arriba del doctype: Vite inyecta el
+         preamble de Fast Refresh entre el doctype y <html>. Explicación en
+         E:\Estudiar_PP2\index.html.md. El body lo dibuja React dentro de #root. -->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -1,46 +1,4 @@
-// ═══════════════════════════════════════════════════════════════════
-// ÍNDICE DEL ARCHIVO — funciones y secciones (línea exacta)
-// ═══════════════════════════════════════════════════════════════════
-//   etiquetasEstado (const)       → L64
-//   clasesEstado (const)          → L65
-//   opcionesEstado (const)        → L66
-//   opcionesPestana (const)       → L72
-//   leerPestanaDesdeHash()        → L77
-//   profesionalVacio (const)      → L81
-//   servicioVacio (const)         → L82
-//   crearFormularioTurno()        → L83
-//   Admin()                       → L88
-//   cambiarPestana()              → L119
-//   conteoEstados (useMemo)       → L126
-//   guardarProfesional()          → L128
-//   confirmarBorradoProfesional() → L143
-//   guardarServicio()             → L148
-//   confirmarBorradoServicio()    → L166
-//   guardarTurno()                → L167
-//   cargarProfesionalEnForm()     → L179
-//   cargarServicioEnForm()        → L180
-//   cargarTurnoEnForm()           → L181
-//   return / render               → L182
-// ═══════════════════════════════════════════════════════════════════
-// PANEL DE ADMINISTRACIÓN — orquestador de pestañas
-// ═══════════════════════════════════════════════════════════════════
-// ¿CÓMO FUNCIONA?
-//
-// Es el "shell" del admin. No hace llamadas a la API directamente: recibe
-// de App.jsx los datos (turnos, profesionales, servicios, horarios, bloqueos)
-// y los HANDLERS CRUD ya listos (onRegistrarProfesional, onEditarTurno, etc.).
-//
-// Su trabajo es:
-// 1. Manejar la navegación entre 6 PESTAÑAS (pestanaActiva):
-//    Resumen · Profesionales · Servicios · Horarios · Turnos · Agenda
-// 2. Manejar el ESTADO DE LOS FORMULARIOS (alta/edición de profesional,
-//    servicio y turno) —incluido qué registro se está editando (form.id)
-// 3. DERIVAR datos: conteo de turnos por estado (conteoEstados) para las
-//    tarjetas del resumen. La agenda se agrupa dentro de su propio panel.
-// 4. Delegar el render a cada panel, pasándole datos y handlers.
-//
-// Si el usuario cambia de profesional/turno, se reselecciona el primero
-// válido (useEffects) para no dejar forms apuntando a algo inexistente.
+// Panel admin: navegación por pestañas, estado de formularios y delegación.
 import { useEffect, useMemo, useState } from 'react';
 import { fechaAIso } from '../../utilidades/funciones';
 import Agenda from './Agenda';
@@ -53,14 +11,7 @@ import Horarios from './Horarios';
 import Servicios from './Servicios';
 
 // ── Constantes de formularios y opciones ──────────────
-// Etiquetas de estados (para mostrar en listas) y su clase CSS
-// opcionesEstado alimenta el <select> del formulario de turno.
-//
-// OJO: NO existe un estado 'confirmed' ni valores en inglés. El backend ya
-// guarda el estado en español (Confirmado/Completado/NoSePresento/Cancelado)
-// y estadoDelTurno (funciones.js) agrega 'Expirado' cuando la hora pasó.
-// Antes había estados tipo 'pending'/'no-show' que se traducían a mano y la
-// tarjeta "Confirmado" del Resumen mostraba siempre 0.
+// Estados en español: 'Expirado' es derivado, no va en el select.
 const etiquetasEstado = { Confirmado: 'Confirmado', Completado: 'Completado', NoSePresento: 'No se presentó', Cancelado: 'Cancelado', Expirado: 'Expirado' };
 const clasesEstado = { Confirmado: 'status-confirmed', Completado: 'status-completed', NoSePresento: 'status-no-show', Cancelado: 'status-cancelled', Expirado: 'status-cancelled' };
 const opcionesEstado = [
@@ -82,10 +33,12 @@ const profesionalVacio = { id: '', name: '', email: '', telefono: '' };
 const servicioVacio = { id: '', name: '', price: '', duracion: '' };
 const crearFormularioTurno = (b) => ({
   nombreCliente: b?.nombreCliente ?? '', telefonoCliente: String(b?.telefonoCliente ?? '').replace(/\D/g, ''), idProfesional: b?.idProfesional ?? '',
-  idServicio: b?.idServicio ?? '', fecha: b?.fecha ?? '', hora: b?.hora ?? '', estado: b?.estado ?? 'Confirmado',
+  // Expirado es un estado derivado (no existe en la BD): se muestra como
+  // Confirmado para que el <select> nunca quede en blanco al editar.
+  idServicio: b?.idServicio ?? '', fecha: b?.fecha ?? '', hora: b?.hora ?? '', estado: b?.estado === 'Expirado' ? 'Confirmado' : (b?.estado ?? 'Confirmado'),
 });
 
-function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueosPorFecha, errorCarga, horarioLaboral, onRegistrarProfesional, onRegistrarServicio, onBorrarProfesional, onBorrarTurno, onBorrarServicio, onCerrarSesion, onGuardarBloqueos, onGuardarHorarios, onCambiarActivoProfesional, onEditarProfesional, onEditarTurno, onEditarServicio, servicios, horariosFijos }) {
+function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueosPorFecha, errorCarga, avisoGlobal, horarioLaboral, onRegistrarProfesional, onRegistrarServicio, onBorrarProfesional, onBorrarTurno, onBorrarServicio, onCerrarSesion, onGuardarBloqueos, onGuardarHorarios, onCambiarActivoProfesional, onEditarProfesional, onEditarTurno, onEditarServicio, servicios, horariosFijos }) {
   // ── Estado de formularios y selección ─────────────
   // Pestaña activa sincronizada con hash (#admin/<pestana>)
   const [pestanaActiva, setPestanaActiva] = useState(leerPestanaDesdeHash);
@@ -101,14 +54,12 @@ function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueo
   const [formularioTurno, setFormularioTurno] = useState(crearFormularioTurno(turnos[0]));
   // Aviso global para feedback de acciones CRUD
   const [aviso, setAviso] = useState({ type: 'idle', message: 'Administrá profesionales, servicios, horarios y turnos desde aquí.' });
-  // Si la lista de profesionales cambia o el seleccionado ya no existe, reselecciona el primero válido para no dejar form apuntando a uno inexistente
+  // Reselecciona el primero válido si el profesional elegido desapareció.
   useEffect(() => { if (profesionales.length === 0) { setProfesionalHorario(''); return; } if (!profesionales.some((b) => String(b.id) === String(profesionalHorario))) setProfesionalHorario(profesionales[0].id); }, [profesionales, profesionalHorario]);
-  // Si la lista de turnos cambia o el seleccionado ya no existe, reselecciona el primero y carga su formulario
+  // Reselecciona el primer turno válido y recarga el formulario.
   useEffect(() => { if (turnos.length === 0) { setTurnoSeleccionadoId(''); setFormularioTurno(crearFormularioTurno()); return; } const sel = turnos.find((b) => b.id === turnoSeleccionadoId) ?? turnos[0]; setTurnoSeleccionadoId(sel.id); setFormularioTurno(crearFormularioTurno(sel)); }, [turnos, turnoSeleccionadoId]);
   // ── Navegación por historial ──────────────────────
-  // Sincroniza la pestaña activa con el hash (#admin/<pestana>) para que el
-  // botón atrás/adelante del navegador navegue entre pestañas y no salga de la
-  // app. Al montar normaliza la URL y queda escuchando 'popstate'.
+  // Pestaña ↔ hash: normaliza la URL al montar y escucha 'popstate'.
   useEffect(() => {
     const inicial = leerPestanaDesdeHash();
     try { history.replaceState({ adminTab: inicial }, '', `#admin/${inicial}`); } catch {}
@@ -122,7 +73,7 @@ function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueo
     try { history.pushState({ adminTab: id }, '', `#admin/${id}`); } catch {}
   };
   // ── Datos derivados (conteo por estado) ───────────
-  // Conteo por estado para las tarjetas del Resumen: incluye Expirado aunque no se muestre en select (estado derivado)
+  // Conteo para el Resumen; incluye Expirado aunque no sea editable.
   const conteoEstados = useMemo(() => turnos.reduce((a, b) => { a[b.estado] = (a[b.estado] ?? 0) + 1; return a; }, { Confirmado: 0, Completado: 0, NoSePresento: 0, Cancelado: 0, Expirado: 0 }), [turnos]);
   // ── Handlers de formularios ───────────────────────
   const guardarProfesional = async (e) => {
@@ -190,16 +141,14 @@ function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueo
         <div><h2>Panel de administración</h2><p>Controlá la operación de la barbería.{currentUser ? ` Sesión activa: ${currentUser.usuario}.` : ''}</p></div>
         <button type="button" className="client-logout" onClick={onCerrarSesion}>Cerrar sesión</button>
       </section>
-      {/* El panel se dibuja siempre (si no, el admin no podría ni crear el
-          primer servicio), así que el aviso de carga fallida va arriba: sin
-          esto, un backend caído se veía como un panel vacío pero "funcionando". */}
+      {/* El panel se dibuja siempre: el aviso avisa si la carga falló. */}
       {errorCarga && <div className="simple-feedback error admin-feedback">{errorCarga} Los paneles de abajo se muestran igual, pero esos datos están vacíos o desactualizados.</div>}
       <section className="simple-card admin-tabs">
-        {/* Pestañas de navegación: cambia pestaña activa y actualiza hash para navegación con historial */}
+        {/* Pestañas: cambia la activa y actualiza el hash. */}
         {opcionesPestana.map((t) => <button key={t.id} type="button" aria-pressed={pestanaActiva === t.id} className={`admin-tab ${pestanaActiva === t.id ? 'selected' : ''}`} onClick={() => cambiarPestana(t.id)}>{t.label}</button>)}
       </section>
       <section className="admin-content">
-        {/* Delegación a paneles: cada uno recibe datos y handlers definidos acá; App.jsx hace las llamadas a API */}
+        {/* Cada panel recibe datos y handlers; App hace las llamadas a la API. */}
         {pestanaActiva === 'resumen' && <Resumen opcionesEstado={opcionesEstado} conteoEstados={conteoEstados} />}
         {pestanaActiva === 'profesionales' && <Profesionales todosProfesionales={todosProfesionales} formularioProfesional={formularioProfesional} profesionales={profesionales} profesionalVacio={profesionalVacio} onCambioFormularioProfesional={setFormularioProfesional} onGuardarProfesional={guardarProfesional} onCancelarEdicionProfesional={() => setFormularioProfesional(profesionalVacio)} onBorrarProfesional={confirmarBorradoProfesional} onEmpezarEdicionProfesional={cargarProfesionalEnForm} onCambiarActivoProfesional={onCambiarActivoProfesional} />}
         {pestanaActiva === 'servicios' && <Servicios servicioVacio={servicioVacio} onCancelarEdicionServicio={() => setFormularioServicio(servicioVacio)} onBorrarServicio={confirmarBorradoServicio} onCambioFormularioServicio={setFormularioServicio} onGuardarServicio={guardarServicio} onEmpezarEdicionServicio={cargarServicioEnForm} formularioServicio={formularioServicio} servicios={servicios} />}
@@ -207,6 +156,11 @@ function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueo
         {pestanaActiva === 'turnos' && <Turnos profesionales={profesionales} formularioTurno={formularioTurno} etiquetasEstado={etiquetasEstado} clasesEstado={clasesEstado} opcionesEstado={opcionesEstado} turnos={turnos} onCambioFormularioTurno={setFormularioTurno} onGuardarTurno={guardarTurno} onBorrarTurno={onBorrarTurno} onEmpezarEdicionTurno={cargarTurnoEnForm} servicios={servicios} turnoSeleccionado={turnoSeleccionado} />}
         {pestanaActiva === 'agenda' && <Agenda turnos={turnos} profesionales={profesionales} etiquetasEstado={etiquetasEstado} clasesEstado={clasesEstado} />}
       </section>
+      {/* App también avisa cuando falla un guardado/borrado (ej. 409 al borrar
+          un servicio con turnos). Antes esos errores quedaban invisibles. */}
+      {avisoGlobal?.type !== 'idle' && avisoGlobal?.message && (
+        <div className={`simple-feedback ${avisoGlobal.type} admin-feedback`}>{avisoGlobal.message}</div>
+      )}
       <div className={`simple-feedback ${aviso.type} admin-feedback`}>{aviso.message}</div>
       <PieDePagina />
     </main>

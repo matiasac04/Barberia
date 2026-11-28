@@ -1,37 +1,9 @@
-// ═══════════════════════════════════════════════════════════════════
-// ÍNDICE DEL ARCHIVO — funciones y secciones (línea exacta)
-// ═══════════════════════════════════════════════════════════════════
-//   require("dotenv") / nodemailer    → L27
-//   transporter (SMTP Gmail)          → L36
-//   escaparHtml(valor)                → L31
-//   enviarMail({ para, asunto, html })→ L68
-//   formatearFecha(fecha)             → L86
-//   htmlConfirmacionTurno(datos)      → L97
-//   htmlRecuperacionPassword(datos)   → L139
-//   module.exports                    → L157
-// ═══════════════════════════════════════════════════════════════════
-// server/mailer.js — ENVÍO DE MAILS (turnos y recuperación de clave)
-// ═══════════════════════════════════════════════════════════════════
-// ¿CÓMO FUNCIONA?
-//
-// Módulo aislado que envía los mails de la app: confirmación cuando un cliente
-// reserva un turno (lo llama POST /turnos en rutasTurnos.js) y link para
-// restablecer la contraseña (lo llama POST /recuperar en rutasSesion.js).
-// Usa nodemailer con una cuenta de Gmail y una "App Password".
-//
-// El envío es "best effort": el llamador lo espera (await) ANTES de responder,
-// con su propio try/catch, así que si Gmail falla (sin credenciales, límite
-// diario, caída) solo se loguea: la reserva ya quedó confirmada en la base.
-//
-// Credenciales en server/.env: GMAIL_USER y GMAIL_APP_PASS (nunca en el repo).
-// ═══════════════════════════════════════════════════════════════════
+// server/mailer.js — envío de mails (turnos y recuperación de contraseña).
 require("dotenv").config();
 const nodemailer = require("nodemailer");
 
-// Todo dato que se mete en el HTML del mail pasa por acá. El nombre del
-// cliente es editable desde PATCH /turnos/:id, así que sin escapar se podía
-// cerrar un <p> y meter HTML arbitrario en el correo de confirmación.
-// También escapa comillas: el enlace de recuperación va dentro de href="...".
+// Escapa todo lo que entra al HTML: el nombre se edita en PATCH /turnos/:id.
+// Las comillas importan porque el enlace va dentro de href="...".
 const escaparHtml = (valor) => String(valor ?? "")
   .replace(/&/g, "&amp;")
   .replace(/</g, "&lt;")
@@ -39,41 +11,26 @@ const escaparHtml = (valor) => String(valor ?? "")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#39;");
 
-// transporter: la conexión SMTP de Gmail que reutiliza nodemailer. Se crea
-// una sola vez al cargar el módulo (no en cada mail).
-// Ojo con cuándo se arma: crearlo NO valida credenciales. Si el .env no tiene
-// GMAIL_USER / GMAIL_APP_PASS, el transporter queda igual, con undefined
-// adentro, y el error recién estalla al intentar enviar. Por eso enviarMail()
-// vuelve a chequear las variables más abajo.
+// Transporter reutilizable; crearlo NO valida credenciales (undefined pasa).
+// enviarMail() las chequea al enviar.
 const transporter = nodemailer.createTransport({
-  // "gmail" es un atajo de nodemailer: resuelve solo el SMTP de Google con
-  // TLS en el puerto 465, sin cargar host/puerto a mano. Si algún día se
-  // cambia de proveedor, hay que reemplazar esto por { host, port, secure }.
+  // "gmail" resuelve SMTP + TLS en 465; otro proveedor requiere host/port/secure.
   service: "gmail",
   auth: {
-    // GMAIL_APP_PASS NO es la contraseña de la cuenta de Google: es una
-    // "contraseña de aplicación" de 16 caracteres que se genera en Cuenta de
-    // Google → Seguridad (hace falta tener la verificación en dos pasos
-    // activada). Gmail bloquea el login SMTP con la contraseña real, así que
-    // con una normal el envío falla con "Authentication failed". Ambas
-    // credenciales viven en server/.env: si se filtraran, cualquiera podría
-    // mandar mails desde la cuenta hasta que se revoque el permiso.
+    // App Password de 16 caracteres, NO la contraseña de la cuenta (Gmail la bloquea).
+    // Credenciales en .env; si se filtran, cualquiera puede mandar mails.
     user: process.env.GMAIL_USER,
     pass: process.env.GMAIL_APP_PASS,
   },
 });
 
-// enviarMail({ para, asunto, html }): envía un mail por Gmail.
-// Falla rápido si faltan las credenciales, con un mensaje claro. El error
-// sube al llamador, que lo loguea sin romper la reserva ya confirmada.
+// Envía por Gmail; si faltan credenciales, lanza y el llamador lo loguea.
 async function enviarMail({ para, asunto, html }) {
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASS) {
     throw new Error("Faltan GMAIL_USER / GMAIL_APP_PASS en el .env del server.");
   }
   await transporter.sendMail({
-    // El "from" tiene que ser la MISMA cuenta que se autentica: Gmail rechaza
-    // los envíos que se presentan como otro remitente. Lo que está entre
-    // comillas es solo el nombre visible que ve el cliente en su casilla.
+    // from debe ser la misma cuenta autenticada; el nombre visible es decorativo.
     from: `"Barberia" <${process.env.GMAIL_USER}>`,
     to: para,
     subject: asunto,
@@ -81,9 +38,7 @@ async function enviarMail({ para, asunto, html }) {
   });
 }
 
-// formatearFecha('2026-10-24'): fecha legible en es-AR ("sábado, 24 de octubre
-// de 2026"). El 'T00:00:00' fuerza hora local y evita que el date se corra
-// un día por la zona horaria.
+// Fecha legible es-AR; el 'T00:00:00' evita correr un día por zona horaria.
 function formatearFecha(fecha) {
   return new Intl.DateTimeFormat("es-AR", {
     weekday: "long",
@@ -93,26 +48,18 @@ function formatearFecha(fecha) {
   }).format(new Date(`${fecha}T00:00:00`));
 }
 
-// htmlConfirmacionTurno(...): arma el HTML del mail (tabla con servicio,
-// profesional, fecha, hora, duración y total formateado en ARS).
+// HTML del mail de confirmación: tabla con servicio, profesional, fecha, hora y total.
 function htmlConfirmacionTurno({ cliente, servicio, profesional, fecha, hora, precio, duracion }) {
   const fechaLegible = formatearFecha(fecha);
-  // Number(precio) normaliza antes de formatear: SQL Server devuelve los
-  // DECIMAL como texto (para no perder precisión) y, si el valor llegara como
-  // string, Intl ignoraría las opciones de estilo y el precio quedaría crudo,
-  // sin "$" ni separadores. minimumFractionDigits 0 → "$15.000" en vez de
-  // "$ 15.000,00": los precios de la lista ya se manejan enteros.
+  // Number(precio): SQL devuelve DECIMAL como texto y sin esto Intl no formatea.
+  // minimumFractionDigits 0 → "$15.000" (los precios se manejan enteros).
   const precioArs = Number(precio).toLocaleString("es-AR", {
     style: "currency",
     currency: "ARS",
     minimumFractionDigits: 0,
   });
 
-  // El HTML va como template literal con estilos INLINE (atributo style,
-  // nunca <style>) y con tablas para alinear: es lo único que los clientes de
-  // mail respetan de forma pareja (Gmail recorta parte de lo que va dentro de
-  // <style> y Outlook entiende poco del CSS actual, pero el atributo style de
-  // una celda pasa siempre).
+  // Estilos inline + tablas: Gmail recorta <style> y Outlook ignora CSS moderno.
   return `
   <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; padding:24px;">
     <div style="max-width:520px; margin:auto; background:#ffffff; border-radius:8px; padding:32px; color:#222222;">
@@ -133,10 +80,8 @@ function htmlConfirmacionTurno({ cliente, servicio, profesional, fecha, hora, pr
   </div>`;
 }
 
-// htmlRecuperacionPassword(...): arma el HTML del mail con el link para
-// restablecer la contraseña. Mismo criterio que el mail de turno: estilos
-// inline, una columna y un único botón como acción principal.
-// El enlace ya viene armado desde rutasSesion.js (FRONTEND_URL + token).
+// HTML del link de recuperación; enlace ya armado en rutasSesion.js.
+// Mismo criterio: inline, una columna y un botón como acción principal.
 function htmlRecuperacionPassword({ nombre, enlace }) {
   return `
   <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; padding:24px;">
@@ -152,7 +97,5 @@ function htmlRecuperacionPassword({ nombre, enlace }) {
   </div>`;
 }
 
-// Piezas que usa el resto del server: enviarMail dispara el envío,
-// htmlConfirmacionTurno y htmlRecuperacionPassword arman el cuerpo de cada
-// mail, y formatearFecha deja la fecha legible para el asunto del turno.
+// enviarMail dispara el envío; los html* arman el cuerpo; formatearFecha, la fecha.
 module.exports = { enviarMail, htmlConfirmacionTurno, htmlRecuperacionPassword, formatearFecha };

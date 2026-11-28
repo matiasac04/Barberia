@@ -48,10 +48,10 @@ mi-barberia/
 ├─ index.html            # Único HTML; solo <div id="root">
 ├─ vite.config.js        # Config de Vite (plugin React)
 ├─ package.json          # Scripts del frontend
-├─ .env                  # Variables Vite (VITE_API_URL)
+├─ .env                  # Variables Vite (VITE_API_URL, VITE_GOOGLE_CLIENT_ID)
 ├─ src/
 │  ├─ main.jsx           # Punto de entrada; monta React en #root
-│  ├─ App.jsx            # EL CEREBRO: estado global + flujo de pantallas + handlers + llamadas API (731 líneas)
+│  ├─ App.jsx            # EL CEREBRO: estado global + flujo de pantallas + handlers + llamadas API (761 líneas)
 │  ├─ App.css / index.css
 │  ├─ datos/semilla.js           # Horarios fijos de respaldo (09-12 y 15-17)
 │  ├─ servicios/api.js           # Capa única de fetch al backend
@@ -106,7 +106,7 @@ Para el login con Google **no hicieron falta columnas nuevas**: se busca o crea 
 - **Ventana de reservas**: desde hoy hasta **hoy + 30 días**.
 - **Turnos de 30 minutos**; la barbería atiende de **09:00-12:00 y 15:00-17:00** (almuerzo sin turnos).
 - **Disponibilidad** = horario del profesional − (turnos ocupados + bloqueos + horarios de hoy ya pasados).
-- **Cancelar/reprogramar** solo con **> 24 h** de antelación.
+- **Cancelar/reprogramar** solo con **> 24 h** de antelación para el cliente; el admin puede hacerlo sin ese plazo para corregir la agenda.
 - Reglas validadas **en el frontend Y en el backend** (para que no se salteen llamando la API a mano).
 - **Anti doble-reserva**: chequeo de ocupación + INSERT dentro de una **transacción SQL `SERIALIZABLE`** (evita que dos clientes tomen el mismo horario a la vez).
 - **Horario de respaldo**: si un profesional no tiene `HorarioLaboral` cargado, se usan los horarios de `semilla.js`.

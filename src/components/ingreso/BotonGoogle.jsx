@@ -1,26 +1,10 @@
-// ═══════════════════════════════════════════════════════════════════
-// BotonGoogle.jsx — botón oficial de Google Identity Services (GIS)
-// ═══════════════════════════════════════════════════════════════════
-// ¿QUÉ HACE?
-//  1. Carga UNA sola vez el script https://accounts.google.com/gsi/client.
-//  2. Inicializa GIS con el client_id que viene de VITE_GOOGLE_CLIENT_ID.
-//  3. Pide a Google que pinte su botón ("Continuar con Google") adentro de
-//     un div que React NO administra por dentro (por eso no lleva children).
-//  4. Cuando el usuario elige una cuenta, Google devuelve un `credential`
-//     (un JWT firmado por Google) y se lo pasa a App.jsx, que lo manda al
-//     backend. Acá NUNCA se decodifica ni se confía en ese token: solo se
-//     reenvía para que el servidor lo verifique (ver server/rutas/rutasSesion.js).
-//
-// Si no hay client_id configurado, se muestra un botón equivalente: al tocarlo
-// avisa que falta configurar Google, en vez de simular un ingreso.
+// Botón oficial de Google Identity Services: entrega el credential a App.jsx.
 import { useEffect, useRef, useState } from 'react';
 
 const ID_SCRIPT = 'google-identity-services';
 const URL_SCRIPT = 'https://accounts.google.com/gsi/client';
 
-// cargarScript(): inyecta el script de Google una sola vez y devuelve una
-// promesa que se resuelve cuando window.google.accounts.id ya existe.
-// Si el script ya estaba (por un render anterior), espera a que cargue.
+// cargarScript(): inyecta el script una sola vez y espera a window.google.
 function cargarScript() {
   if (window.google?.accounts?.id) return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -43,8 +27,7 @@ function cargarScript() {
 
 function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
   const contenedor = useRef(null);
-  // Los callbacks se guardan en un ref para no volver a inicializar Google
-  // en cada render (App.jsx puede recrear las funciones al cambiar de estado).
+  // Callbacks en ref: evita reinicializar GIS en cada render.
   const callbacks = useRef({ onCredential, onError });
   callbacks.current = { onCredential, onError };
   const [estado, setEstado] = useState(clientId ? 'cargando' : 'sin-configurar');
@@ -71,9 +54,7 @@ function BotonGoogle({ clientId, onCredential, onError, onSinConfigurar }) {
             callbacks.current.onError(mensaje);
           },
         });
-        // El div queda vacío en JSX: Google mete su iframe y sus estilos ahí.
-        // El ancho se ajusta al card: en celular un botón fijo de 320 px se
-        // saldría del formulario.
+        // Google inyecta su iframe en el div; el ancho se ajusta al card.
         const ancho = Math.min(320, Math.floor(contenedor.current.clientWidth) || 320);
         window.google.accounts.id.renderButton(contenedor.current, {
           theme: 'outline', size: 'large', text: 'continue_with', locale: 'es', width: ancho,

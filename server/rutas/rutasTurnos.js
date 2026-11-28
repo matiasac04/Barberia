@@ -1,74 +1,3 @@
-// ═══════════════════════════════════════════════════════════════════
-// ÍNDICE DEL ARCHIVO — funciones y endpoints (línea exacta)
-// ═══════════════════════════════════════════════════════════════════
-//   inicioDeTurno()                → L111
-//   tieneMenosDe24h()              → L122
-//   horarioYaPaso()                → L132
-//   normalizarHora()               → L143
-//   aMinutos()                     → L161
-//   desdeMinutos()                 → L166
-//   slotsAtendiblesDelDia()        → L175
-//   estaBloqueado()                → L198
-//   avisarReservaPorMail()         → L211
-//   GET    /turnos/disponibles     → L245
-//   GET    /turnos/ocupados        → L280
-//   GET    /turnos                 → L322
-//   POST   /turnos                 → L370
-//   PATCH  /turnos/:id/cancelar    → L545
-//   PATCH  /turnos/:id             → L606
-//   DELETE /turnos/:id             → L752
-// ═══════════════════════════════════════════════════════════════════
-// ═══════════════════════════════════════════════════════════════════
-// server/rutas/rutasTurnos.js — TODA LA LÓGICA DE RESERVAS
-// ═══════════════════════════════════════════════════════════════════
-// ¿CÓMO FUNCIONA?
-//
-// Es el archivo más importante del backend: maneja la disponibilidad, la
-// reserva, la cancelación, la reprogramación y el borrado de turnos.
-// Define 7 endpoints:
-//
-//   GET    /turnos/disponibles     → qué horas están ocupadas (fecha+profesional)
-//   GET    /turnos/ocupados        → todos los ocupados de un rango (calendario)
-//   GET    /turnos                 → TODOS los turnos del local (solo admin)
-//   POST   /turnos                 → reservar un turno
-//   PATCH  /turnos/:id/cancelar    → baja lógica (estado = 'Cancelado')
-//   PATCH  /turnos/:id             → editar / reprogramar
-//   DELETE /turnos/:id             → borrado físico (solo admin)
-//
-// REGLA DE NEGOCIO VALIDADA AQUÍ (la 24 h):
-// El frontend la aplica con sePuedeCancelar, pero eso SOLO alcanza a la UI:
-// cualquiera podría llamar a la API a mano y cancelar un turno para dentro
-// de una hora. Por eso la misma regla se valida acá, en el servidor, que es
-// el que decide de verdad. El admin queda exceptuado (puede tocar cualquier
-// turno, incluso sobre la hora, para corregir errores de agenda).
-//
-// EL "HUECO" DE UN TURNO:
-// La consulta de disponibilidad filtra por `estado IS NULL OR estado <> 'Cancelado'`.
-// O sea: un turno cancelado NO ocupa el horario. Cancelar es LIBERAR el horario,
-// así que otro cliente puede reservarlo de nuevo.
-//
-// LA ZONA HORARIA (el detalle que más bugs causa):
-// tedious viene con useUTC: true. Un DATE de SQL Server llega como medianoche
-// UTC, y en Argentina (UTC-3) getDate() devuelve el día ANTERIOR. Para evitarlo,
-// todas las consultas piden la fecha YA como texto con CONVERT(varchar(10), ..., 23)
-// ('YYYY-MM-DD'), que es la convención de todo el proyecto. Por eso los SELECT
-// que calculan la regla de las 24 h piden `fechaIso` y no `fecha`.
-//
-// LAS HORAS (TIME) TIENEN EL MISMO PROBLEMA, Y MÁS GRAVE:
-// tedious devuelve una columna TIME como un objeto Date de 1970-01-01, NO como
-// texto (ver tedious/lib/data-types/time.js). Del lado del frontend eso rompía
-// en silencio: `normalizarHoraApi` hacía String(fecha).slice(0,8) sobre
-// "Mon Jan 01 1970 09:30:00 GMT-0300…" y devolvía ''. Como el código hace
-// `.filter(Boolean)`, la lista de horas ocupadas quedaba VACÍA sin dar ningún
-// error: el calendario pintaba todos los días "libre" y el cliente no podía
-// cancelar ni reprogramar (sePuedeCancelar necesita la hora). Por eso TODA
-// consulta que devuelve una hora la convierte con CONVERT(varchar(5), ..., 108)
-// → 'HH:MM'. Si agregás un SELECT que devuelva horaInicio u horaFin, hacelo
-// con CONVERT también.
-//
-// Router de Express: todos los endpoints de este archivo se cuelgan de él.
-// server/index.js lo registra con app.use(rutasTurnos) SIN prefijo, por eso
-// las rutas de abajo arrancan con "/turnos" y no con "/api/turnos".
 const router = require("express").Router();
 
 // Pool de conexiones a SQL Server + tipos (sql.Int, sql.Date, sql.VarChar…)
@@ -83,34 +12,14 @@ const { errorFecha, errorId, errorTelefono, errorTexto } = require("../validacio
 // de formato (fecha legible para el asunto del mail).
 const { enviarMail, htmlConfirmacionTurno, formatearFecha } = require("../mailer");
 
-// ── Regla de negocio: 24 h de antelación ─────────────
-// El frontend la aplica con sePuedeCancelar (src/utilidades/funciones.js),
-// pero eso alcanza SOLO a la UI: cualquiera podría llamar a la API a mano y
-// cancelar o reprogramar un turno para dentro de una hora. Por eso la misma
-// regla se valida acá, en el servidor, que es el que decide de verdad.
 const MS_24H = 24 * 60 * 60 * 1000;
 
-// Arma el instante REAL del turno a partir de una fecha 'YYYY-MM-DD' y una
-// hora 'HH:MM' / 'HH:MM:SS'. Fecha y hora llegan en hora argentina.
-//
-// OJO con el formato de la fecha: tiene que ser SIEMPRE el string que devuelve
-// CONVERT(varchar(10), fecha, 23), nunca el Date crudo de la columna DATE.
-// tedious viene con useUTC: true, o sea que un DATE llega como medianoche UTC
-// y en Argentina (UTC-3) getDate() te devuelve el día ANTERIOR: la regla de las
-// 24 h quedaría corrida un día entero. Por eso las consultas de abajo piden
-// fecha y hora ya como texto, que es la convención que usa todo el resto del
-// proyecto (ver CONVERT en /turnos y /turnos/ocupados).
-//
-// TIMEZONE: el servidor (Vercel) corre en UTC, así que NO se puede usar el
-// reloj local para comparar contra Date.now(): un turno de las 15:00 AR se
-// construiría como 15:00 UTC (12:00 AR) y "Ese horario ya pasó" se disparaba
-// para todos los turnos del día. Se parsea la fecha con 'Z' (independiente de
-// la zona), se arma con Date.UTC y se corre el offset de Argentina (UTC-3, sin
-// DST) para obtener el instante real.
+// OJO: offset fijo de Argentina (UTC-3, sin DST); Vercel corre en UTC.
 const UTC_OFFSET_ARS = -3 * 60 * 60 * 1000;
 const fechaArIso = (desplazamientoDias = 0) =>
   new Date(Date.now() + desplazamientoDias * 86400000 + UTC_OFFSET_ARS).toISOString().slice(0, 10);
 
+// OJO: fecha ISO + hora AR → instante real; el DATE crudo corre un día.
 const inicioDeTurno = (fechaIso, horaInicio) => {
   const f = new Date(`${String(fechaIso ?? '').trim()}T00:00:00Z`);
   if (Number.isNaN(f.getTime())) return null;
@@ -129,21 +38,12 @@ const tieneMenosDe24h = (fechaIso, horaInicio) => {
   return inicio.getTime() - Date.now() < MS_24H;
 };
 
-// ¿Ese horario ya arrancó? (p. ej. hoy a las 10:00 cuando ya son las 14:35).
-// Usa inicioDeTurno, que ya convierte a instante real (ver TIMEZONE arriba).
-// Si la fecha viene corrupta devuelve false, para que las otras validaciones
-// hablen.
 const horarioYaPaso = (fechaIso, horaInicio) => {
   const inicio = inicioDeTurno(fechaIso, horaInicio);
   if (!inicio) return false;
   return inicio.getTime() <= Date.now();
 };
 
-// ── Normalización y horarios atendibles ───────────────
-// normalizarHora(valor): deja cualquier hora en 'HH:MM' o devuelve '' si no es
-// una hora válida. La usan las validaciones y el INSERT, para que en la base
-// quede siempre el mismo formato y las comparaciones de ocupación no dependan
-// de si el cliente mandó '9:00', '09:00' o '09:00:00'.
 const normalizarHora = (valor) => {
   if (typeof valor !== 'string') return '';
   const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(valor.trim());
@@ -156,12 +56,7 @@ const normalizarHora = (valor) => {
 
 // SLOTS_POR_DIA: cada turno dura 30 minutos (el paso entre horarios).
 const SLOTS_POR_DIA = 30;
-// SLOTS_FALLBACK: horarios de respaldo para un profesional SIN horario laboral
-// cargado. Son los mismos 12 que usa el frontend (src/datos/semilla.js) y están
-// duplicados acá a propósito: el servidor NO puede importar el módulo del
-// frontend, y si validara contra un horario vacío dejaría de poderse reservar
-// con todo profesional que el admin todavía no configuró (el turnero sí le
-// mostraría esos horarios → la UI y la API quedarían desincronizadas).
+// OJO: mismos 12 horarios de semilla.js; respaldo si no hay HorarioLaboral.
 const SLOTS_FALLBACK = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '15:00', '15:30', '16:00', '16:30', '17:00'];
 
 // aMinutos('09:30') -> 570 (minutos desde las 00:00).
@@ -175,9 +70,6 @@ const aMinutos = (hora) => {
 // desdeMinutos(570) -> '09:30'. Siempre con 2 dígitos.
 const desdeMinutos = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
-// calcularHoraFin(horaInicio, duracionMinutos): devuelve 'HH:MM' del fin del
-// turno o '' si la duración no permite representarlo dentro del mismo día.
-// Sirve para comparar INTERVALOS [inicio, fin), no solo la hora de inicio.
 const calcularHoraFin = (horaInicio, duracionMinutos) => {
   const duracion = Number(duracionMinutos);
   const inicio = aMinutos(horaInicio);
@@ -187,11 +79,6 @@ const calcularHoraFin = (horaInicio, duracionMinutos) => {
   return desdeMinutos(fin);
 };
 
-// buscarSolapamiento(request, {...}): ¿hay otro turno NO cancelado del mismo
-// profesional que se superponga con [horaInicio, horaFin)?
-// Se comparan intervalos completos, no solo la hora de inicio: un turno de
-// 09:00 a 10:00 y otro a las 09:30 se superponen, aunque sus inicios sean
-// distintos. `excluirId` deja fuera el turno que se está editando.
 const buscarSolapamiento = async (request, { idProfesional, fecha, horaInicio, horaFin, excluirId }) => {
   const req = request
     .input("idProfesional", sql.Int, idProfesional)
@@ -216,13 +103,6 @@ const buscarSolapamiento = async (request, { idProfesional, fecha, horaInicio, h
   return r.recordset.length > 0;
 };
 
-// slotsAtendiblesDelDia(db, idProfesional, diaSemana): los horarios que el
-// profesional realmente atiende ese día.
-//   - Si tiene filas en HorarioLaboral → genera los horarios de 30' de cada bloque.
-//   - Si NO tiene ninguna → devuelve SLOTS_FALLBACK (mismo criterio que
-//     horariosDeLaSemana del frontend).
-// OJO: horaEntrada/horaSalida vienen CONVERTidas a varchar, porque en crudo son
-// objetos Date de tedious (ver la nota de TIME en la cabecera).
 const slotsAtendiblesDelDia = async (db, idProfesional, diaSemana) => {
   const rows = await db.request()
     .input("idProfesional", sql.Int, idProfesional)
@@ -255,10 +135,6 @@ const estaBloqueado = async (db, idProfesional, fecha, hora) => {
   return r.recordset.length > 0;
 };
 
-// ── Mail de confirmación ──────────────────────────────
-// Junta los datos que el POST /turnos ya validó (nombres de cliente,
-// profesional y servicio no vienen en el body ni en el JWT) y manda el
-// aviso. Se corre como mejor esfuerzo: ver el catch en el punto de llamada.
 const avisarReservaPorMail = async (db, { idCliente, idProfesional, idServicio, fecha, hora }) => {
   const r = await new sql.Request(db)
     .input("idCliente", sql.Int, idCliente)
@@ -286,20 +162,8 @@ const avisarReservaPorMail = async (db, { idCliente, idProfesional, idServicio, 
   });
 };
 
-// ── Disponibilidad (turnos libres/ocupados) ───────────
-// GET /turnos/disponibles?fecha=&idProfesional=
-// Devuelve QUÉ horas están ocupadas, no las libres: el frontend las resta
-// de los horarios del día (ver cargarDisponibilidad en App.jsx). Así la lógica de
-// "libres" está en un solo lado (el frontend), no partida en dos.
-// GET /turnos/disponibles - devuelve solo los HORARIOS OCUPADOS (no libres).
-// El frontend resta esos horarios de los slots del día para pintar lo libre.
 router.get("/turnos/disponibles", jwtMiddleware, async (req, res) => {
   const { fecha, idProfesional } = req.query;
-  // Se validan ANTES de tocar la base. Antes no se chequeaba nada: con
-  // fecha="no-es-fecha", "2026-13-45" o fecha="" el driver pasaba el string a
-  // un DATE de SQL, la comparación con una columna DATE no matcheaba y la query
-  // reventaba → la API respondía 500 "Error al consultar disponibilidad".
-  // Verificado: los tres casos devolvían 500.
   const errFecha = errorFecha(fecha);
   if (errFecha) return res.status(400).json({ error: errFecha });
   const errId = errorId(idProfesional);
@@ -307,9 +171,7 @@ router.get("/turnos/disponibles", jwtMiddleware, async (req, res) => {
   try {
     // Obtiene pool de conexiones (reutilizable) para esta request.
     const db = await getPool();
-    // Busca turnos NO cancelados ese día para ese profesional.
-    // Se pasa sql.Date para tipar bien la comparación con columna DATE de SQL.
-    // Se convierten horaInicio/horaFin a varchar(5) 'HH:MM' para evitar el bug de TIME de tedious.
+    // OJO: CONVERT(varchar(5), hora, 108): el TIME crudo vuelve como Date de 1970.
     const ocupados = await db.request()
       .input("idProfesional", sql.Int, Number(idProfesional))
       .input("fecha", sql.Date, fecha)
@@ -322,12 +184,6 @@ router.get("/turnos/disponibles", jwtMiddleware, async (req, res) => {
   }
 });
 
-// GET /turnos/ocupados?inicio=&fin=
-// Trae TODOS los turnos de un rango de fechas. Es lo que usa el calendario
-// mensual para pintar cuántos horarios hay libres por día, sin pedir una
-// consulta por cada día (serían 30 requests en vez de 1).
-// GET /turnos/ocupados - trae TODOS los turnos NO cancelados entre inicio y fin.
-// Lo usa el calendario mensual para pintar el mes con una sola query.
 router.get("/turnos/ocupados", jwtMiddleware, async (req, res) => {
   const { inicio, fin } = req.query;
   // Misma validación que en /turnos/disponibles, por el mismo motivo.
@@ -340,12 +196,9 @@ router.get("/turnos/ocupados", jwtMiddleware, async (req, res) => {
   if (inicio > fin) {
     return res.status(400).json({ error: 'El rango de fechas está invertido: "inicio" tiene que ser anterior a "fin".' });
   }
-  // Y un rango acotado. Sin esto, un cliente puede pedir del año 1900 al 2999 y
-  // volcar la agenda histórica entera en una sola respuesta.
-  // Se calcula en milisegundos / 86400000 para saber la cantidad de días.
   const dias = (new Date(`${fin}T00:00:00`) - new Date(`${inicio}T00:00:00`)) / 86400000;
   if (dias > 93) {
-    return res.status(400).json({ error: "El rango es demasiado grande (máximo 3 meses)." });
+    return res.status(400).json({ error: "El rango es demasiado grande (máximo 30 días)." });
   }
   if (fin < fechaArIso()) {
     return res.status(400).json({ error: "No se pueden consultar fechas pasadas." });
@@ -369,20 +222,10 @@ router.get("/turnos/ocupados", jwtMiddleware, async (req, res) => {
   }
 });
 
-// ── Listar turnos (admin) ─────────────────────────────
-// GET /turnos — TODOS los turnos del local, solo admin.
-// 3 JOINs para traer los nombres legibles (cliente, profesional, servicio)
-// y COALESCE para el teléfono: usa el del turno si se cargó, si no el de la
-// ficha del cliente. Ordena por fecha desc y hora asc.
-// GET /turnos - lista TODOS los turnos del local (solo admin).
-// Trae datos legibles con 3 JOINs y prefieren el teléfono del turno si existe.
 router.get("/turnos", jwtMiddleware, requireAdmin, async (req, res) => {
   try {
     // Pool para armar la agenda completa del admin.
     const db = await getPool();
-    // Se convierten fecha a 'YYYY-MM-DD' y horaInicio a 'HH:MM'.
-    // COALESCE(t.telefono, c.telefono): usa el teléfono cargado en el turno,
-    // si no existe usa el de la ficha del cliente.
     const result = await db.request()
       .query(`
         SELECT t.idTurno, t.idCliente, t.idProfesional, t.idServicio, CONVERT(varchar(10), t.fecha, 23) AS fecha, CONVERT(varchar(5), t.horaInicio, 108) AS horaInicio, CONVERT(varchar(5), t.horaFin, 108) AS horaFin, t.duracionReal, t.estado, t.precioTotal,
@@ -402,28 +245,6 @@ router.get("/turnos", jwtMiddleware, requireAdmin, async (req, res) => {
   }
 });
 
-// ── Reservar turno ────────────────────────────────────
-// POST /turnos — el cliente reserva. Es la ruta con más validaciones porque
-// es la que escribe en la agenda:
-//   1. Campos obligatorios + hora en formato 'HH:MM'
-//   2. El idCliente del body debe coincidir con el del token (no reservar por otro)
-//   3. Domingo (0) o lunes (1) → 400 (cerrado)
-//   4. Fuera de [hoy, +30 días] → 400
-//   5. El profesional existe y está ACTIVO → 404 / 400
-//   6. La hora está dentro de su horario laboral → 400
-//   7. El admin no bloqueó ese horario (ni el día entero) → 409
-//   8. El servicio existe → 404
-//   9. El horario ya está ocupado → 409 (doble reserva / race condition)
-// Precio y duración NO vienen del body: se copian de la tabla Servicio, así
-// el cliente no puede inventarse el importe.
-//
-// POR QUÉ LAS VALIDACIONES 5, 6 Y 7 ESTÁN ACÁ Y NO SOLO EN EL FRONTEND:
-// el turnero ya esconde los horarios bloqueados y los que están fuera de horario,
-// pero eso es solo UI: cualquiera puede llamar a la API a mano y meter un turno
-// en un horario que el admin bloqueó, fuera del horario del profesional, o con
-// un profesional dado de baja. La regla se tiene que cumplir en el servidor.
-// POST /turnos - reserva un turno (cliente). Muchas validaciones por seguridad.
-// Precio y duración se copian de Servicio (nunca confía en el body).
 router.post("/turnos", jwtMiddleware, async (req, res) => {
   // Extrae campos del body.
   const { idCliente, idProfesional, idServicio, fecha, horaInicio, telefono } = req.body;
@@ -446,10 +267,6 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
   if (errTelefono) return res.status(400).json({ error: errTelefono });
   const telefonoFinal = telefono == null ? null : String(telefono).trim() || null;
 
-  // 2) Normalizar hora a 'HH:MM' una sola vez para todo lo de abajo.
-  // La hora se normaliza una sola vez y se usa para TODO lo de abajo (validar
-  // horario, chequear bloqueo, insertar): así no puede colarse un '9:0' que
-  // en la base quedaría distinto de los horarios que compara la disponibilidad.
   const hora = normalizarHora(horaInicio);
   if (!hora) {
     return res.status(400).json({ error: "El horario no tiene un formato válido (se espera HH:MM)." });
@@ -460,11 +277,6 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
     return res.status(403).json({ error: "No podés reservar un turno a nombre de otro cliente." });
   }
 
-  // 4) Validar fecha y obtener día de la semana ANTES de comparaciones.
-  // Se valida la fecha ANTES de sacar el día de la semana: getDay() de una fecha
-  // inválida devuelve NaN y las comparaciones de abajo no fallarían solas.
-  // errorFecha exige AAAA-MM-DD y rechaza días inexistentes (ej. 2026-02-31),
-  // que new Date() normalizaría en silencio al mes siguiente.
   const errFecha = errorFecha(fecha);
   if (errFecha) {
     return res.status(400).json({ error: errFecha });
@@ -491,10 +303,6 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
     // Pool para validar servicio/profesional/horarios.
     const db = await getPool();
 
-    // 8) Servicio debe existir y trae precio/duración reales (foto histórica).
-    // El servicio tiene que existir (trae precio y duración REALES del
-    // catálogo, no confía en el body). Va primero que las validaciones del
-    // profesional para no hacer trabajo inútil con un servicio inexistente.
     const servicio = await db.request()
       .input("idServicio", sql.Int, idServicio)
       .query("SELECT duracion_minutos, precio FROM Servicio WHERE idServicio = @idServicio");
@@ -504,19 +312,11 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
     }
     const { duracion_minutos, precio } = servicio.recordset[0];
 
-    // La duración define el intervalo real del turno [hora, horaFin). Si el
-    // servicio tiene una duración inválida no se puede calcular el fin y la
-    // reserva se rechaza antes de tocar la agenda.
     const horaFin = calcularHoraFin(hora, duracion_minutos);
     if (!horaFin) {
       return res.status(400).json({ error: "La duración del servicio no es válida para ese horario." });
     }
 
-    // 9) Profesional debe existir y estar ACTIVO (baja lógica).
-    // El profesional tiene que existir y estar ACTIVO. La baja de un
-    // profesional es lógica (activo = 0), así que la fila sigue ahí: sin este
-    // check, un POST con el id de alguien dado de baja reservaría con un
-    // profesional que ya no atiende.
     const profesional = await db.request()
       .input("id", sql.Int, idProfesional)
       .query("SELECT activo FROM Profesional WHERE idProfesional = @id");
@@ -533,6 +333,11 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
     if (!slots.includes(hora)) {
       return res.status(400).json({ error: "Ese horario está fuera del horario de atención del profesional." });
     }
+    // OJO: alcanza con que arranque adentro no basta: un servicio de 60' a
+    // las 17:00 terminaría a las 18:00, fuera del cierre del local.
+    if (!slots.includes(horaFin)) {
+      return res.status(400).json({ error: "El servicio termina después del cierre de ese día. Elegí otro horario." });
+    }
 
     // 11) No debe estar bloqueado por admin (puntual o día entero con hora NULL).
     // El admin pudo bloquear ese horario puntual o el día entero (hora NULL).
@@ -540,15 +345,7 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
       return res.status(409).json({ error: "Ese horario está bloqueado. Elegí otro horario disponible." });
     }
 
-    // 12) Chequeo de ocupación + INSERT, EN UNA TRANSACCIÓN SERIALIZABLE
-    // ── Chequeo de ocupación + INSERT, EN UNA TRANSACCIÓN SERIALIZABLE ──
-    // Antes eran dos consultas sueltas y eso era una carrera: si dos clientes
-    // confirmaban el mismo horario en el mismo instante, los dos leían "libre" y
-    // los dos insertaban (doble reserva). Con SERIALIZABLE el segundo SELECT
-    // espera el lock del primero y al releer ya ve el turno nuevo, así que
-    // solo uno pasa y el otro recibe el 409 de abajo.
-    // (Refuerzo ideal a futuro: un índice UNIQUE en
-    //  (idProfesional, fecha, horaInicio) — ver BD/TurnosBarberia.sql.)
+    // OJO: SERIALIZABLE + chequear solapamiento adentro evita doble reserva.
     const transaction = new sql.Transaction(db);
     // Inicia transacción con nivel SERIALIZABLE para evitar race conditions.
     await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
@@ -568,10 +365,6 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
         return res.status(409).json({ error: "Ese horario se superpone con otro turno reservado. Elegí otro horario disponible." });
       }
 
-      // 13) INSERT del turno. Guarda "foto" de precio/duración (histórico).
-      // INSERT: guarda una "foto" del precio y la duración al momento de
-      // reservar, por si después cambian en el catálogo (el turno histórico
-      // no debe alterarse). estado arranca en 'Confirmado'.
       const result = await new sql.Request(transaction)
         .input("idProfesional", sql.Int, idProfesional)
         .input("idCliente", sql.Int, idCliente)
@@ -591,12 +384,8 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
       // Confirma transacción: todo ok.
       await transaction.commit();
 
-      // 14) Enviar el mail ANTES de responder. En Vercel (serverless) la
-      // función puede congelarse apenas se envía la respuesta y el envío
-      // SMTP que quedó pendiente se pierde: esa era la causa de que el mail
-      // llegara "a veces". El try/catch mantiene el "mejor esfuerzo": si
-      // Gmail falla solo se loguea, porque la reserva ya está confirmada.
       try {
+        // OJO: mail ANTES de responder; Vercel puede congelar la función y perderlo.
         await avisarReservaPorMail(db, { idCliente, idProfesional, idServicio, fecha, hora });
         console.log("Mail de confirmación enviado.");
       } catch (e) {
@@ -615,12 +404,6 @@ router.post("/turnos", jwtMiddleware, async (req, res) => {
   }
 });
 
-// ── Cancelar, editar y eliminar turnos ────────────────
-// PATCH /turnos/:id/cancelar — baja LÓGICA: NO borra la fila, solo pone
-// estado = 'Cancelado'. Así el turno queda en el historial pero libera el horario.
-// El admin puede cancelar cualquier turno; el cliente solo el suyo y con >24 h.
-// PATCH /turnos/:id/cancelar - baja LÓGICA: pone estado = 'Cancelado' (no borra la fila).
-// Así libera el horario y queda en historial. Admin puede hacerlo siempre, cliente solo con >24h.
 router.patch("/turnos/:id/cancelar", jwtMiddleware, async (req, res) => {
   // El id de la URL se valida antes de pasarlo a sql.Int: "abc" terminaba como
   // NULL y la consulta devolvía "no encontrado" (o un 500) en vez de un 400.
@@ -629,9 +412,6 @@ router.patch("/turnos/:id/cancelar", jwtMiddleware, async (req, res) => {
   try {
     // Pool para leer turno y actualizar estado.
     const db = await getPool();
-    // Trae el turno con la fecha y la hora YA como texto (CONVERT) para poder
-    // aplicar la regla de las 24 h sin que corran un día/una hora por la zona
-    // horaria (ver la nota de TIME en la cabecera de este archivo).
     const turno = await db.request()
       // idTurno desde params.
       .input("id", sql.Int, req.params.id)
@@ -660,32 +440,6 @@ router.patch("/turnos/:id/cancelar", jwtMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /turnos/:id — editar / reprogramar (admin o el propio cliente).
-// Es la ruta más larga del proyecto. Actualización PARCIAL: solo toca los
-// campos que vienen en el body. Se usa en dos casos:
-//   - Admin: corrige cualquier campo y cambia el estado (marcar completado,
-//     no se presentó, etc.)
-//   - Cliente: reprograma (manda fecha y/o horaInicio).
-//
-// Autorización: el cliente solo su propio turno, y NUNCA puede cambiar el
-// `estado` (eso es de la agenda interna del local).
-//
-// REGLA DE LAS 24 h AL REPROGRAMAR: se mide sobre el turno ACTUAL (el que se
-// está por liberar), no sobre el nuevo. La idea: reprogramar es tan "soltar un
-// horario" como cancelar, así que lleva la misma antelación; pero arrastrar un
-// turno de la semana que viene a otra fecha NO es una cancelación de último
-// momento, y medirlo sobre la fecha nueva lo dejaría trabado sin sentido.
-//
-// TRANSACCIÓN: el UPDATE del turno y el UPDATE opcional del cliente van
-// juntos. Si el segundo falla, se revierte el primero: no queda medio turno
-// actualizado a nombre de un cliente a medio cambiar.
-// PATCH /turnos/:id - editar / reprogramar (admin o el propio cliente).
-// Actualización PARCIAL. Reglas:
-// - Cliente solo puede tocar su propio turno, NUNCA puede cambiar 'estado'.
-// - Admin puede cambiar todo.
-// - Reprogramar con <24h se bloquea (mide sobre turno ACTUAL).
-// - Si se mueve fecha/hora/profesional se revalidan horarios, bloqueos, ocupación.
-// - Usa transacción SERIALIZABLE + chequeo de ocupación adentro para evitar doble reserva.
 router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
   // Campos que pueden venir en body.
   const { idProfesional, idServicio, fecha, horaInicio, estado, nombreCliente, telefono } = req.body;
@@ -758,20 +512,13 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
         return res.status(400).json({ error: "La fecha elegida es domingo o lunes: la barbería está cerrada." });
       }
       if (fecha < fechaArIso() || fecha > fechaArIso(30)) {
-        return res.status(400).json({ error: "Solo se pueden pedir turnos desde hoy hasta dentro de un mes." });
+        return res.status(400).json({ error: "Solo se pueden reprogramar turnos desde hoy hasta dentro de un mes." });
       }
     }
 
-    // Si cambia el servicio, se copia la "foto" nueva de precio y duración
-    // desde el catálogo. Antes solo se cambiaba idServicio: el turno quedaba
-    // con el precio y la duración del servicio ANTERIOR (total inconsistente y
-    // el cálculo de superposición usaba una duración equivocada).
     let servicioCambio = false;
     let duracionFinal = Number(turnoActual.duracionReal) > 0 ? Number(turnoActual.duracionReal) : SLOTS_POR_DIA;
     let precioFinal = turnoActual.precioTotal;
-    // Solo se recalcula si el servicio CAMBIA de verdad. Si el admin manda el
-    // mismo idServicio (lo hace el form al guardar cualquier campo), se
-    // conserva la foto histórica de precio/duración del turno.
     if (idServicio !== undefined && Number(idServicio) !== Number(turnoActual.idServicio)) {
       const servicio = await db.request()
         .input("idServicio", sql.Int, idServicio)
@@ -789,9 +536,13 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
     if (idProfesional !== undefined) {
       const profesional = await db.request()
         .input("id", sql.Int, idProfesional)
-        .query("SELECT idProfesional FROM Profesional WHERE idProfesional = @id");
+        .query("SELECT idProfesional, activo FROM Profesional WHERE idProfesional = @id");
       if (profesional.recordset.length === 0) {
         return res.status(404).json({ error: "El profesional elegido no existe." });
+      }
+      // Igual que en la reserva: un profesional dado de baja no acepta turnos.
+      if (profesional.recordset[0].activo !== true && req.user.role !== 'admin') {
+        return res.status(400).json({ error: "Ese profesional no está disponible para recibir reservas." });
       }
     }
 
@@ -820,6 +571,10 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
       if (!slotsFinal.includes(horaFinal)) {
         return res.status(400).json({ error: "Ese horario está fuera del horario de atención del profesional." });
       }
+      // Misma defensa que en la reserva: el servicio no puede pasar el cierre.
+      if (!slotsFinal.includes(horaFinFinal)) {
+        return res.status(400).json({ error: "El servicio termina después del cierre de ese día. Elegí otro horario." });
+      }
       // Debe estar libre de bloqueo admin.
       if (await estaBloqueado(db, profFinal, fechaFinal, horaFinal)) {
         return res.status(409).json({ error: "Ese horario está bloqueado. Elegí otro horario disponible." });
@@ -827,6 +582,7 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
     }
 
     // Transacción SERIALIZABLE para evitar race condition entre reprogramación/reserva.
+    // OJO: la transacción cubre también el UPDATE de Cliente.
     const transaction = new sql.Transaction(db);
     await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
     try {
@@ -896,10 +652,6 @@ router.patch("/turnos/:id", jwtMiddleware, async (req, res) => {
   }
 });
 
-// DELETE /turnos/:id — borrado FÍSICO (a diferencia de /cancelar, este
-// elimina la fila de verdad). Solo admin, sin regla de las 24 h: es una
-// corrección de agenda, no una cancelación del cliente.
-// DELETE /turnos/:id - borrado FÍSICO (elimina la fila). Solo admin, sin regla 24h.
 router.delete("/turnos/:id", jwtMiddleware, async (req, res) => {
   try {
     // Solo admin puede borrar físicamente.
