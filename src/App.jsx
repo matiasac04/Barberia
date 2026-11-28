@@ -1,49 +1,49 @@
 // ═══════════════════════════════════════════════════════════════════
 // ÍNDICE DEL ARCHIVO — funciones y secciones (línea exacta)
 // ═══════════════════════════════════════════════════════════════════
-//   Constantes (today, calendarStart...) → L109
-//   App()                                 → L115
-//   Estado global                         → L116
-//   useEffect sincronización selección    → L214
-//   expulsarPorSesion()                   → L225
-//   useEffect verificar token             → L236
-//   cargarProfesionales()                 → L249
-//   cargarTodosProfesionales()            → L259
-//   cargarServicios()                     → L268
-//   useEffect carga inicial               → L291
-//   refrescarOcupados()                   → L326
-//   normalizarHoraApi()                   → L344
-//   cargarDisponibilidad()                → L357
-//   useEffect cargarDisponibilidad        → L369
-//   cargarMisTurnos()                     → L375
-//   useEffect cargarMisTurnos/auto-refresco → L392/396
-//   cargarTurnosAdmin()                   → L406
-//   useEffect cargarTurnosAdmin           → L421
-//   turnosOcupados (useMemo)              → L427
-//   Datos derivados                       → L445
-//   cambiarFechaCalendario()              → L486
-//   cerrarSesion()                        → L496
-//   iniciarSesion()                       → L511
-//   ingresarConGoogle()                   → L547
-//   crearCuenta()                         → L557
-//   pedirRecuperacion()                   → L575
-//   cambiarClave()                        → L589
-//   registrarTurno()                      → L609
-//   Datos derivados vista cliente         → L631
-//   anularTurno()/reprogramarTurno()      → L651/659
-//   dividirNombre()                       → L677
-//   registrarProfesional()                → L683
-//   editarProfesional()                   → L693
-//   borrarProfesional()                   → L704
-//   cambiarActivoProfesional()            → L714
-//   registrarServicio()                   → L725
-//   editarServicio()                      → L732
-//   borrarServicio()                      → L741
-//   guardarBloqueosFecha()                → L753
-//   guardarHorariosSemanales()            → L766
-//   editarTurno()                         → L782
-//   borrarTurno()                         → L807
-//   verMisTurnos()/volverAlCliente()      → L823/824
+//   Constantes (today, GOOGLE_CLIENT_ID...) → L109
+//   App()                                 → L120
+//   Estado global                         → L121
+//   useEffect sincronización selección    → L219
+//   expulsarPorSesion()                   → L230
+//   useEffect verificar token             → L243
+//   cargarProfesionales()                 → L256
+//   cargarTodosProfesionales()            → L266
+//   cargarServicios()                     → L275
+//   useEffect carga inicial               → L298
+//   refrescarOcupados()                   → L333
+//   normalizarHoraApi()                   → L351
+//   cargarDisponibilidad()                → L388
+//   useEffect cargarDisponibilidad        → L403
+//   cargarMisTurnos()                     → L409
+//   useEffect cargarMisTurnos/auto-refresco → L426/430
+//   cargarTurnosAdmin()                   → L440
+//   useEffect cargarTurnosAdmin           → L455
+//   turnosOcupados (useMemo)              → L485
+//   Datos derivados                       → L506
+//   cambiarFechaCalendario()              → L566
+//   cerrarSesion()                        → L576
+//   iniciarSesion()                       → L591
+//   ingresarConGoogle()                   → L624
+//   crearCuenta()                         → L659
+//   pedirRecuperacion()                   → L678
+//   cambiarClave()                        → L692
+//   registrarTurno()                      → L712
+//   Datos derivados vista cliente         → L735
+//   anularTurno()/reprogramarTurno()      → L755/763
+//   dividirNombre()                       → L781
+//   registrarProfesional()                → L787
+//   editarProfesional()                   → L799
+//   borrarProfesional()                   → L812
+//   cambiarActivoProfesional()            → L822
+//   registrarServicio()                   → L833
+//   editarServicio()                      → L840
+//   borrarServicio()                      → L849
+//   guardarBloqueosFecha()                → L861
+//   guardarHorariosSemanales()            → L874
+//   editarTurno()                         → L890
+//   borrarTurno()                         → L915
+//   verMisTurnos()/volverAlCliente()      → L931/932
 // ═══════════════════════════════════════════════════════════════════
 
 // ═══════════════════════════════════════════════════════════════════
@@ -99,7 +99,7 @@ import WhatsApp from './components/comunes/WhatsApp';        // Botón flotante 
 // Datos semilla (respaldo de arranque, la DB es la fuente real):
 import { horariosFijos } from './datos/semilla';
 // Funciones de la API (todas las llamadas al backend, ver src/servicios/api.js):
-import { actualizarProfesional, actualizarServicio, actualizarTurno, cancelarTurno, crearProfesional, crearServicio, eliminarProfesional, eliminarServicio, eliminarTurno, guardarBloqueos, guardarHorarios, loginCliente, obtenerBloqueos, obtenerHorarios, obtenerProfesionales, obtenerServicios, obtenerTurnos, obtenerTurnosCliente, obtenerTurnosDisponibles, obtenerTurnosOcupados, registrarCliente, reservarTurno, restablecerPassword, solicitarRecuperacion, verificarToken } from './servicios/api';
+import { actualizarProfesional, actualizarServicio, actualizarTurno, cancelarTurno, crearProfesional, crearServicio, eliminarProfesional, eliminarServicio, eliminarTurno, guardarBloqueos, guardarHorarios, loginCliente, loginConGoogle, obtenerBloqueos, obtenerHorarios, obtenerProfesionales, obtenerServicios, obtenerTurnos, obtenerTurnosCliente, obtenerTurnosDisponibles, obtenerTurnosOcupados, registrarCliente, reservarTurno, restablecerPassword, solicitarRecuperacion, verificarToken } from './servicios/api';
 // Utilidades de fechas/horarios/estados (ver src/utilidades/funciones.js):
 import { sePuedeCancelar, formatoFecha, bloqueosDeLaFecha, patronDelDia, horariosDeLaSemana, horariosPasados, esDiaCerrado, estadoDelTurno, datosDelDia, fechaAIso, horaAMinutos, minutosAHora } from './utilidades/funciones';
 
@@ -111,6 +111,11 @@ calendarStart.setHours(0, 0, 0, 0); calendarEnd.setDate(calendarEnd.getDate() + 
 // Fecha inicial seleccionada en el turnero = hoy, en formato 'YYYY-MM-DD'
 // (formato ISO sin hora, que es como espera el backend).
 const initialCalendarDate = fechaAIso(calendarStart);
+// Client ID público de Google (VITE_ hace que Vite lo inyecte en el build).
+// Va en .env local y en las variables del proyecto frontend de Vercel.
+// El MISMO valor tiene que estar en GOOGLE_CLIENT_ID del backend: el front
+// pide el token y el back verifica que ese token fuera emitido para ese ID.
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 function App() {
   // ── Estado global ────────────────────────────────
@@ -231,11 +236,11 @@ function App() {
 
   // Al arrancar (y cada vez que cambia el token) le pregunta al backend
   // "¿este token sigue siendo válido?" (GET /verificar).
-  // Si no lo es → expulsa. Se excluyen los usuarios con provider 'google':
-  // son sesiones viejas del mock, cuyo token no es un JWT real del backend.
+  // Si no lo es → expulsa. El login con Google devuelve un JWT real firmado
+  // por el backend, así que se verifica igual que cualquier otro.
   useEffect(() => {
     let cancelado = false;
-    if (!token || !currentUser || currentUser.provider === 'google') return;
+    if (!token || !currentUser) return;
     verificarToken(token)
       .then(() => { if (cancelado) return; setAvisoAcceso({ type: 'success', message: currentUser.role === 'admin' ? 'Bienvenido administrador.' : `Sesión iniciada con ${currentUser.email}.` }); })
       .catch(() => { if (!cancelado) expulsarPorSesion(); });
@@ -607,23 +612,44 @@ function App() {
     } catch (error) { setAvisoAcceso({ type: 'error', message: error.message || 'Credenciales incorrectas.' }); }
   };
 
-  // ⚠️ "Continuar con Google" es SOLO un mock, NO el login real de Google (ese
-  // código está en la rama respaldo-google, a la espera de que se configure un
-  // GOOGLE_CLIENT_ID). Hoy no crea sesión ni token: solo muestra un aviso.
-  //
-  // OJO con por qué NO se deja "funcionando" a medias: antes guardaba un token
-  // inválido 'mock-google' en localStorage y ponía al usuario en sesión. Como
-  // el backend no reconoce ese token, sus 6 requests de carga inicial devolvían
-  // 401, la app caía en la pantalla de error y ahí se quedaba encerrado (esa
-  // pantalla no tenía ni cerrar sesión). Ahora avisamos en vez de simular una
-  // sesión que no existe: el botón queda para probar la UI sin loguearse.
-  const ingresarConGoogle = () => {
-    setPantallaAcceso('ingreso');
+  // ── Login con Google (OAuth real) ───────────────────
+  // BotonGoogle.jsx muestra el botón oficial y entrega el `credential` (ID
+  // token) que Google firmó. Acá SOLO lo reenviamos al backend: el server lo
+  // verifica, crea/busca el Cliente y nos devuelve un JWT NUESTRO con el
+  // mismo formato que /login. Nunca guardamos el token de Google ni lo
+  // decodificamos en el navegador (un token modificado a mano sería inútil
+  // porque la firma no cerraría cuando el backend lo verifique).
+  const ingresarConGoogle = async (credential) => {
+    setAvisoAcceso({ type: 'idle', message: 'Verificando tu cuenta de Google...' });
+    try {
+      const r = await loginConGoogle(credential);
+      const email = r.cliente?.email ?? '';
+      const u = {
+        idCliente: r.cliente?.idCliente ?? null,
+        name: r.cliente?.nombre || email.split('@')[0] || 'Cliente',
+        email,
+        role: 'cliente',
+        phone: String(r.cliente?.telefono ?? '').replace(/\D/g, ''),
+      };
+      setToken(r.token); setCurrentUser(u);
+      // Igual que en el login con contraseña: la sesión sobrevive al F5.
+      try { localStorage.setItem('token', r.token); localStorage.setItem('currentUser', JSON.stringify(u)); } catch {}
+      setVista('cliente');
+      setAvisoAcceso({ type: 'success', message: `Sesión iniciada con ${email}.` });
+    } catch (error) {
+      setAvisoAcceso({ type: 'error', message: error.message || 'No pudimos iniciar sesión con Google. Volvé a intentar.' });
+    }
+  };
+  // Sin VITE_GOOGLE_CLIENT_ID el botón se muestra igual, pero avisa en vez de
+  // simular una sesión que el backend no reconocería.
+  const googleSinConfigurar = () => {
     setAvisoAcceso({
       type: 'error',
-      message: 'El acceso con Google todavía no está habilitado. Iniciá sesión con tu mail y contraseña, o registrate.',
+      message: 'Falta configurar VITE_GOOGLE_CLIENT_ID (front) y GOOGLE_CLIENT_ID (back). Mientras tanto, entrá con tu mail y contraseña.',
     });
   };
+  // Errores del script de Google o de la ventana emergente (popup).
+  const falloGoogle = (mensaje) => setAvisoAcceso({ type: 'error', message: mensaje });
 
   // Registro: crea la cuenta en la DB (POST /registro), vuelve a la pantalla
   // de login y pre-carga el mail para que el usuario solo escriba la clave.
@@ -637,7 +663,9 @@ function App() {
     if (password.length < 8) { setAvisoAcceso({ type: 'error', message: 'La contraseña tiene que tener al menos 8 caracteres.' }); return; }
     try {
       setAvisoAcceso({ type: 'idle', message: 'Creando tu cuenta...' });
-      await registrarCliente({ nombre: nombre.trim(), apellido: apellido.trim(), email: email.trim(), telefono: telefono.trim(), password });
+      // Mismo trim que en el login: si la contraseña se guardara con un
+      // espacio al principio/final, el login nunca podría reproducirla.
+      await registrarCliente({ nombre: nombre.trim(), apellido: apellido.trim(), email: email.trim(), telefono: telefono.trim(), password: password.trim() });
       setPantallaAcceso('ingreso'); setCorreoIngreso(email.trim()); setClaveIngreso('');
       setAvisoAcceso({ type: 'success', message: `¡Cuenta creada! Ya podés iniciar sesión con ${email.trim()}.` });
     } catch (error) { setAvisoAcceso({ type: 'error', message: error.message || 'Error al registrar el cliente.' }); }
@@ -666,7 +694,7 @@ function App() {
     if (claveNueva.length < 8) { setAvisoAcceso({ type: 'error', message: 'La contraseña tiene que tener al menos 8 caracteres.' }); return; }
     try {
       setAvisoAcceso({ type: 'idle', message: 'Guardando la nueva contraseña...' });
-      await restablecerPassword(tokenRecuperacion, claveNueva);
+      await restablecerPassword(tokenRecuperacion, claveNueva.trim());
       // history.replaceState borra el ?reset= sin recargar la página. El
       // try/catch cubre navegadores que bloquean history (sandbox/incógnito).
       try { history.replaceState(null, '', window.location.pathname); } catch {}
@@ -923,7 +951,7 @@ function App() {
   //                  → 'cliente'     → Inicio (el turnero de 5 pasos)
   if (!sesionIniciada || tokenRecuperacion) return (
     <>
-      <IniciarSesion pantallaAcceso={pantallaAcceso} avisoAcceso={avisoAcceso} ingresarConGoogle={ingresarConGoogle} iniciarSesion={iniciarSesion} crearCuenta={crearCuenta} pedirRecuperacion={pedirRecuperacion} cambiarClave={cambiarClave} correoIngreso={correoIngreso} claveIngreso={claveIngreso} correoRecuperacion={correoRecuperacion} claveNueva={claveNueva} onMostrarIngreso={() => setPantallaAcceso('ingreso')} onMostrarRegistro={() => setPantallaAcceso('registro')} onMostrarRecuperar={() => setPantallaAcceso('recuperar')} formularioRegistro={formularioRegistro} setCorreoIngreso={setCorreoIngreso} setClaveIngreso={setClaveIngreso} setCorreoRecuperacion={setCorreoRecuperacion} setClaveNueva={setClaveNueva} setFormularioRegistro={setFormularioRegistro} />
+      <IniciarSesion pantallaAcceso={pantallaAcceso} avisoAcceso={avisoAcceso} ingresarConGoogle={ingresarConGoogle} googleClientId={GOOGLE_CLIENT_ID} googleSinConfigurar={googleSinConfigurar} falloGoogle={falloGoogle} iniciarSesion={iniciarSesion} crearCuenta={crearCuenta} pedirRecuperacion={pedirRecuperacion} cambiarClave={cambiarClave} correoIngreso={correoIngreso} claveIngreso={claveIngreso} correoRecuperacion={correoRecuperacion} claveNueva={claveNueva} onMostrarIngreso={() => setPantallaAcceso('ingreso')} onMostrarRegistro={() => setPantallaAcceso('registro')} onMostrarRecuperar={() => setPantallaAcceso('recuperar')} formularioRegistro={formularioRegistro} setCorreoIngreso={setCorreoIngreso} setClaveIngreso={setClaveIngreso} setCorreoRecuperacion={setCorreoRecuperacion} setClaveNueva={setClaveNueva} setFormularioRegistro={setFormularioRegistro} />
       <WhatsApp />
     </>
   );
@@ -934,9 +962,8 @@ function App() {
   // OJO: esta pantalla TIENE que ofrecer salida. Antes renderizaba solo un <p>
   // con el error: sin cabecera, sin botón de cerrar sesión, sin reintentar.
   // El que caía acá quedaba atrapado y lo único que le funcionaba era borrar
-  // el localStorage a mano desde la consola del navegador. Peor: el viejo login
-  // mock de Google (ingresarConGoogle) guardaba un token que el backend no
-  // reconoce, así que sus 6 requests daban 401 y caían acá para siempre.
+  // el localStorage a mano desde la consola del navegador. Por eso esta
+  // pantalla ofrece siempre cerrar sesión y reintentar.
   if (currentUser?.role !== 'admin' && (profesionales.length === 0 || servicios.length === 0)) return (
     <main className="simple-page" style={{ display: 'grid', placeItems: 'center', alignContent: 'center', gap: '1.5rem', minHeight: '100svh', textAlign: 'center' }}>
       <div style={{ display: 'grid', gap: '0.65rem', maxWidth: '34rem' }}>

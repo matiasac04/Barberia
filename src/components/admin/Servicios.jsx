@@ -31,9 +31,9 @@ function Servicios({ onCancelarEdicionServicio, onBorrarServicio, onCambioFormul
         <input type="text" placeholder="Nombre del servicio" value={formularioServicio.name} onChange={(e) => onCambioFormularioServicio((p) => ({ ...p, name: e.target.value }))} />
         <div className="admin-inline-grid">
           {/* Precio en ARS (valor string en form para permitir edición libre) */}
-          <input type="number" min="1" placeholder="Precio ($)" value={formularioServicio.price} onChange={(e) => onCambioFormularioServicio((p) => ({ ...p, price: e.target.value }))} />
+          <input type="number" min="1" max="99999999.99" step="0.01" placeholder="Precio ($)" value={formularioServicio.price} onChange={(e) => onCambioFormularioServicio((p) => ({ ...p, price: e.target.value }))} />
           {/* Duración en minutos */}
-          <input type="number" min="1" placeholder="Duración (min)" value={formularioServicio.duracion} onChange={(e) => onCambioFormularioServicio((p) => ({ ...p, duracion: e.target.value }))} />
+          <input type="number" min="1" max="480" step="1" placeholder="Duración (min)" value={formularioServicio.duracion} onChange={(e) => onCambioFormularioServicio((p) => ({ ...p, duracion: e.target.value }))} />
         </div>
         <div className="admin-actions-row">
           <button className="simple-submit" type="submit">{formularioServicio.id ? 'Guardar cambios' : 'Agregar servicio'}</button>

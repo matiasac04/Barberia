@@ -97,6 +97,11 @@
 .auth-submit.tertiary:hover { background: rgba(230, 178, 84, 0.14); }
 .auth-submit.google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #3b6fd4 0%, #2b4fa8 100%); color: #fff; box-shadow: 0 18px 30px rgba(43, 79, 168, 0.28); }
 .auth-submit.google:hover { box-shadow: 0 22px 36px rgba(43, 79, 168, 0.36); }
+/* Contenedor del botón oficial de Google Identity Services. Google inyecta su
+   iframe adentro; React solo dibuja el div y no toca lo que meter Google. */
+.google-slot { display: grid; justify-items: center; gap: 8px; }
+.google-slot-boton { width: 100%; min-height: 44px; display: grid; place-items: center; }
+.google-slot-estado { color: var(--text-low); font-size: 0.78rem; line-height: 1.4; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 2px 0; color: var(--text-low); font-size: 0.76rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .auth-fields { display: grid; gap: 10px; }

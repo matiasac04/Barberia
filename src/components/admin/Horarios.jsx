@@ -1,46 +1,9 @@
-// ═══════════════════════════════════════════════════════════════════
-// ÍNDICE DEL ARCHIVO — funciones y secciones (línea exacta)
-// ═══════════════════════════════════════════════════════════════════
-//   DIAS (const)                  → L49
-//   armarFormularioSemanal()      → L58
-//   Horarios()                    → L70
-//   actualizarRango()             → L97
-//   toggleOff()                   → L99
-//   guardarSemanal()              → L102
-//   editar()                      → L133
-//   toggleDia()                   → L139
-//   toggleSlot()                  → L141
-//   return / render               → L147
-// ═══════════════════════════════════════════════════════════════════
-// PANEL DE HORARIOS Y BLOQUEOS (admin)
-// ═══════════════════════════════════════════════════════════════════
-// ¿CÓMO FUNCIONA?
-//
-// Maneja DOS FACETAS del horario, ambas por profesional seleccionado:
-//
-// A) HORARIO SEMANAL (tabla HorarioLaboral):
-//    - Para cada día laboral (mar–sáb) permite hasta 2 bloques
-//      (ej. mañana 09:00–12:00 / tarde 15:00–17:00)
-//    - Checkbox por día lo activa/desactiva (off = descanso, NO guarda filas)
-//    - armarFormularioSemanal() transforma las filas de la DB en el estado del form
-//    - guardarSemanal() valida cada bloque (entrada<salida, completos),
-//      arma la lista de horarios y llama onGuardarHorarios (App → PUT /profesionales/:id/horarios)
-//    - Si no hay filas para un día, ese día queda 'off'
-//
-// B) BLOQUEOS PUNTUALES (tabla BloqueoHorario):
-//    - Elegí una fecha (hoy→+30). Si es domingo/lunes avisa que está cerrado.
-//    - toggleDia() bloquea/desbloquea TODO el día (guarda hora=NULL)
-//    - toggleSlot() bloquea/libera un horario puntual (guarda la hora)
-//    - editar() llama onGuardarBloqueos (App → POST /profesionales/:id/bloqueos)
-//      que REEMPLAZA los bloqueos de esa fecha.
-//
-// Impacto en el turno: los horarios bloqueados + los fuera de horario NO aparecen
-// disponibles en Inicio.jsx (horariosLibresDelDia filtra).
+// Horario semanal por profesional + bloqueos puntuales de una fecha.
 import { useEffect, useState } from 'react';
 import { DIAS_ATENCION, bloqueosDeLaFecha, patronDelDia, horariosDeLaSemana, fechaAIso } from '../../utilidades/funciones';
 
 // ── Constantes de fechas y días laborales ────────────
-// Rango para el input de fecha de bloqueo puntual: hoy → +30 días
+// Rango del input de bloqueos: hoy → +30 días.
 const today = new Date();
 const minIso = fechaAIso(today);
 const maxDate = new Date(today); maxDate.setDate(maxDate.getDate() + 30);
@@ -76,10 +39,10 @@ function Horarios({ profesionales, bloqueosPorFecha, horarioLaboral, onGuardarBl
   // Estado de guardado para deshabilitar botón mientras se guarda
   const [guardando, setGuardando] = useState(false);
 
-  // Sincroniza el formulario semanal cuando cambia el profesional o llegan datos actualizados desde DB
+  // Rebuild del form al cambiar profesional o datos de la DB.
   useEffect(() => { if (profesionalHorario) setFormularioSemanal(armarFormularioSemanal(profesionalHorario, horarioLaboral)); }, [profesionalHorario, horarioLaboral]);
 
-  // Si no hay profesional seleccionado o no hay lista, muestra aviso para crear uno primero
+  // Sin profesional, solo se pide crear uno.
   if (!profesionalHorario || !Array.isArray(profesionales) || profesionales.length === 0) return <article className="simple-card admin-panel"><h2>Horarios</h2><p className="admin-note">Agregá un profesional para gestionar sus horarios.</p></article>;
 
   // ── Datos derivados de la fecha y bloqueos ─────────
@@ -98,7 +61,7 @@ function Horarios({ profesionales, bloqueosPorFecha, horarioLaboral, onGuardarBl
   // Marca/desmarca el día como descanso (off = sin horarios para ese día)
   const toggleOff = (day) => setFormularioSemanal((p) => ({ ...p, [day]: { ...p[day], off: !p[day].off } }));
 
-  // Valida y guarda el horario semanal: arma lista de {diaSemana,horaEntrada,horaSalida} y llama onGuardarHorarios (PUT)
+  // Valida los rangos y llama al PUT de App.
   const guardarSemanal = async () => {
     const horarios = [];
     // Recorre todos los días de atención; si off se saltea (queda sin filas en DB)
@@ -122,20 +85,20 @@ function Horarios({ profesionales, bloqueosPorFecha, horarioLaboral, onGuardarBl
       }
     }
     setGuardando(true);
-    // Llama al handler de App.jsx que reemplaza los horarios semanales del profesional
+    // Reemplaza toda la semana del profesional.
     const ok = await onGuardarHorarios(profesionalHorario, horarios);
     setGuardando(false);
     setAviso(ok ? { type: 'success', message: 'Horario semanal guardado.' } : { type: 'error', message: 'No se pudieron guardar los horarios semanales. Revisá que estés conectado y con el servidor activo.' });
     return ok;
   };
 
-  // Guarda bloqueos puntuales: llama onGuardarBloqueos (POST /profesionales/:id/bloqueos) que REEMPLAZA los de esa fecha
+  // POST que reemplaza los bloqueos de esa fecha.
   const editar = async (body) => {
     const ok = await onGuardarBloqueos(profesionalHorario, fechaHorario, body);
     setAviso(ok ? { type: 'success', message: 'Bloqueos guardados.' } : { type: 'error', message: 'No se pudieron guardar los cambios. Revisá que estés conectado y con el servidor activo.' });
     return ok;
   };
-  // Bloquear/desbloquear todo el día: si ya está tomado (todos los horarios bloqueados), vacía slots; si no, marca diaCompleto
+  // Día tomado → slots: []; si no → diaCompleto: true.
   const toggleDia = async () => { await editar(diaTomado ? { slots: [] } : { diaCompleto: true }); };
   // Bloquear/liberar un horario puntual: agrega o quita el slot del array de bloqueos
   const toggleSlot = async (slot) => {
@@ -148,7 +111,7 @@ function Horarios({ profesionales, bloqueosPorFecha, horarioLaboral, onGuardarBl
     <article className="simple-card admin-panel">
       <h2>Horarios</h2>
       <p className="admin-note">Definí el horario semanal de cada profesional y bloqueá días puntuales cuando lo necesites.</p>
-      {/* Selector de profesional: cambia el contexto para cargar su horario semanal y sus bloqueos */}
+      {/* Cambia el contexto de horarios y bloqueos. */}
       <div className="admin-schedule-toolbar">
         <div className="admin-select-group">
           <label>Profesional</label>
