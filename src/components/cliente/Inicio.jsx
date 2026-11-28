@@ -87,7 +87,7 @@ function Inicio({ horariosLibres, profesionales, profesionalActual, servicioActu
               <h3>El local</h3>
               <p><a href="https://www.google.com/maps/search/?api=1&query=Av.+Pellegrini+1234+Rosario+Santa+Fe" target="_blank" rel="noopener noreferrer">Av. Pellegrini 1234 · Rosario, Santa Fe</a></p>
               <p>WhatsApp: 341 227-2301</p>
-              <p>Mar a Sáb · 9:00 a 12:00 y 15:00 a 17:00</p>
+              <p>De martes a sábado.</p>
               <p><a className="local-link" href="https://instagram.com/barberia" target="_blank" rel="noopener noreferrer">Instagram: @barberia</a></p>
               {/* Mapa diferido con loading="lazy". */}
               <iframe className="local-map" src="https://maps.google.com/maps?q=Av.%20Pellegrini%201234%2C%20Rosario%2C%20Santa%20Fe&z=15&output=embed" title="Mapa de la barbería" loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" />
