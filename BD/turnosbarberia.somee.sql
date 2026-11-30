@@ -6,12 +6,13 @@ CREATE TABLE Profesional (
     email VARCHAR(150) UNIQUE,
     telefono VARCHAR(20),
     activo BIT DEFAULT 1,
-    -- Mismos CHECK que en TurnosBarberia.sql. No se valida teléfono en la base
-    -- porque hay filas históricas con dígitos inválidos; la API sí lo valida.
+    -- Mismos CHECK que en TurnosBarberia.sql, incluido el del teléfono:
+    -- solo números, entre 6 y 20 dígitos. La API también lo valida.
     CONSTRAINT CK_Profesional_Nombre CHECK (nombre IS NOT NULL AND LEN(LTRIM(RTRIM(nombre))) BETWEEN 1 AND 100),
     CONSTRAINT CK_Profesional_Apellido CHECK (apellido IS NULL OR LEN(apellido) <= 100),
     CONSTRAINT CK_Profesional_Email CHECK (email IS NULL OR (LEN(email) BETWEEN 3 AND 150 AND email LIKE '%@%.%')),
-    CONSTRAINT CK_Profesional_Activo CHECK (activo IN (0, 1))
+    CONSTRAINT CK_Profesional_Activo CHECK (activo IN (0, 1)),
+    CONSTRAINT CK_Profesional_Telefono CHECK (telefono IS NULL OR (LEN(telefono) BETWEEN 6 AND 20 AND telefono NOT LIKE '%[^0-9]%'))
 );
 
 CREATE TABLE Cliente (
@@ -30,7 +31,8 @@ CREATE TABLE Cliente (
     CONSTRAINT CK_Cliente_Nombre CHECK (nombre IS NOT NULL AND LEN(LTRIM(RTRIM(nombre))) BETWEEN 1 AND 100),
     CONSTRAINT CK_Cliente_Apellido CHECK (apellido IS NULL OR LEN(apellido) <= 100),
     CONSTRAINT CK_Cliente_Email CHECK (email IS NOT NULL AND LEN(email) BETWEEN 3 AND 150 AND email LIKE '%@%.%'),
-    CONSTRAINT CK_Cliente_Token CHECK (tokenRecuperacion IS NULL OR (LEN(tokenRecuperacion) = 64 AND tokenRecuperacion NOT LIKE '%[^0-9a-f]%'))
+    CONSTRAINT CK_Cliente_Token CHECK (tokenRecuperacion IS NULL OR (LEN(tokenRecuperacion) = 64 AND tokenRecuperacion NOT LIKE '%[^0-9a-f]%')),
+    CONSTRAINT CK_Cliente_Telefono CHECK (telefono IS NULL OR (LEN(telefono) BETWEEN 6 AND 20 AND telefono NOT LIKE '%[^0-9]%'))
 );
 
 CREATE TABLE Administrador (
@@ -82,8 +84,9 @@ CREATE TABLE Turno (
     CONSTRAINT CK_Turno_Estado CHECK (estado IN ('Confirmado', 'Completado', 'NoSePresento', 'Cancelado')),
     CONSTRAINT CK_Turno_Duracion CHECK (duracionReal BETWEEN 1 AND 480),
     CONSTRAINT CK_Turno_Precio CHECK (precioTotal IS NOT NULL AND precioTotal >= 0),
-    -- Teléfono sin CHECK: hay turnos históricos con valores inválidos.
-    CONSTRAINT CK_Turno_Fecha CHECK (fecha IS NOT NULL)
+    -- Teléfono con CHECK, igual que en Profesional y Cliente.
+    CONSTRAINT CK_Turno_Fecha CHECK (fecha IS NOT NULL),
+    CONSTRAINT CK_Turno_Telefono CHECK (telefono IS NULL OR (LEN(telefono) BETWEEN 6 AND 20 AND telefono NOT LIKE '%[^0-9]%'))
 );
 
 CREATE TABLE BloqueoHorario (

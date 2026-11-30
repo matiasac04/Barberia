@@ -12,12 +12,12 @@ CREATE TABLE Profesional (
     activo BIT DEFAULT 1,
     -- Defensa en profundidad: la API ya valida esto, pero si algún script o
     -- herramienta externa escribe directo, la base tampoco acepta basura.
-    -- No se agrega CHECK de teléfono porque hay filas históricas con dígitos
-    -- inválidos (verificadas el 2026-11-28); agregarlo rompería esos datos.
+    -- El teléfono también se valida acá: solo números, entre 6 y 20 dígitos.
     CONSTRAINT CK_Profesional_Nombre CHECK (nombre IS NOT NULL AND LEN(LTRIM(RTRIM(nombre))) BETWEEN 1 AND 100),
     CONSTRAINT CK_Profesional_Apellido CHECK (apellido IS NULL OR LEN(apellido) <= 100),
     CONSTRAINT CK_Profesional_Email CHECK (email IS NULL OR (LEN(email) BETWEEN 3 AND 150 AND email LIKE '%@%.%')),
-    CONSTRAINT CK_Profesional_Activo CHECK (activo IN (0, 1))
+    CONSTRAINT CK_Profesional_Activo CHECK (activo IN (0, 1)),
+    CONSTRAINT CK_Profesional_Telefono CHECK (telefono IS NULL OR (LEN(telefono) BETWEEN 6 AND 20 AND telefono NOT LIKE '%[^0-9]%'))
 );
 
 CREATE TABLE Cliente (
@@ -36,7 +36,8 @@ CREATE TABLE Cliente (
     CONSTRAINT CK_Cliente_Nombre CHECK (nombre IS NOT NULL AND LEN(LTRIM(RTRIM(nombre))) BETWEEN 1 AND 100),
     CONSTRAINT CK_Cliente_Apellido CHECK (apellido IS NULL OR LEN(apellido) <= 100),
     CONSTRAINT CK_Cliente_Email CHECK (email IS NOT NULL AND LEN(email) BETWEEN 3 AND 150 AND email LIKE '%@%.%'),
-    CONSTRAINT CK_Cliente_Token CHECK (tokenRecuperacion IS NULL OR (LEN(tokenRecuperacion) = 64 AND tokenRecuperacion NOT LIKE '%[^0-9a-f]%'))
+    CONSTRAINT CK_Cliente_Token CHECK (tokenRecuperacion IS NULL OR (LEN(tokenRecuperacion) = 64 AND tokenRecuperacion NOT LIKE '%[^0-9a-f]%')),
+    CONSTRAINT CK_Cliente_Telefono CHECK (telefono IS NULL OR (LEN(telefono) BETWEEN 6 AND 20 AND telefono NOT LIKE '%[^0-9]%'))
 );
 
 CREATE TABLE Administrador (
@@ -93,9 +94,9 @@ CREATE TABLE Turno (
     CONSTRAINT CK_Turno_Estado CHECK (estado IN ('Confirmado', 'Completado', 'NoSePresento', 'Cancelado')),
     CONSTRAINT CK_Turno_Duracion CHECK (duracionReal BETWEEN 1 AND 480),
     CONSTRAINT CK_Turno_Precio CHECK (precioTotal IS NOT NULL AND precioTotal >= 0),
-    -- Igual que en Profesional/Cliente: hay turnos históricos con teléfono
-    -- inválido, así que la integridad del teléfono se deja en la API.
-    CONSTRAINT CK_Turno_Fecha CHECK (fecha IS NOT NULL)
+    -- Igual que en Profesional/Cliente: teléfono validado también en la base.
+    CONSTRAINT CK_Turno_Fecha CHECK (fecha IS NOT NULL),
+    CONSTRAINT CK_Turno_Telefono CHECK (telefono IS NULL OR (LEN(telefono) BETWEEN 6 AND 20 AND telefono NOT LIKE '%[^0-9]%'))
 );
 
 -- BloqueoHorario: bloqueo puntual del admin. hora = NULL significa "día
@@ -111,22 +112,3 @@ CREATE TABLE BloqueoHorario (
         (LEN(hora) = 5 AND hora LIKE '[0-2][0-9]:[0-5][0-9]' AND LEFT(hora, 2) <= '23')
     )
 );
-
--- ── Índices recomendados ──────────────────────────────
--- El backend valida la ocupación de un horario y recién después inserta, dentro
--- de una transacción SERIALIZABLE, así que la doble reserva ya está cubierta a
--- nivel aplicación. Este índice la cubre TAMBIÉN a nivel base (defensa en
--- profundidad) y además acelera las consultas de disponibilidad, que son las
--- que más pegan a la base.
---
--- Antes de crearlo, revisá que no haya turnos duplicados (si los hay, el
--- CREATE falla y hay que resolverlos antes):
---   SELECT idProfesional, fecha, horaInicio, COUNT(*) AS n
---   FROM Turno WHERE estado <> 'Cancelado'
---   GROUP BY idProfesional, fecha, horaInicio HAVING COUNT(*) > 1;
---
--- CREATE UNIQUE INDEX UX_Turno_Slot ON Turno (idProfesional, fecha, horaInicio)
---   WHERE estado <> 'Cancelado';
--- CREATE INDEX IX_Turno_Cliente ON Turno (idCliente, fecha);
--- CREATE INDEX IX_HorarioProfesional ON HorarioLaboral (idProfesional, diaSemana);
--- CREATE INDEX IX_BloqueoProfesional ON BloqueoHorario (idProfesional, fecha);
