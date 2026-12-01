@@ -1,161 +1,161 @@
-import { useEffect, useState } from 'react';
-import { DIAS_ATENCION, bloqueosDeLaFecha, patronDelDia, horariosDeLaSemana, fechaAIso } from '../../utilidades/funciones';
+import { useEffect, useState } from 'react'; // trae hooks para el estado y los efectos
+import { DIAS_ATENCION, bloqueosDeLaFecha, patronDelDia, horariosDeLaSemana, fechaAIso } from '../../utilidades/funciones'; // trae helpers de fechas y horarios
 
-const today = new Date();
-const minIso = fechaAIso(today);
-const maxDate = new Date(today); maxDate.setDate(maxDate.getDate() + 30);
-const maxIso = fechaAIso(maxDate);
+const today = new Date(); // fecha de hoy
+const minIso = fechaAIso(today); // fecha mínima permitida en el calendario
+const maxDate = new Date(today); maxDate.setDate(maxDate.getDate() + 30); // fecha máxima: hoy más 30 días
+const maxIso = fechaAIso(maxDate); // fecha máxima en formato iso
 
-const DIAS = [
-  { day: 2, label: 'Martes' },
-  { day: 3, label: 'Miércoles' },
-  { day: 4, label: 'Jueves' },
-  { day: 5, label: 'Viernes' },
-  { day: 6, label: 'Sábado' },
-];
+const DIAS = [ // días laborables con su número y etiqueta
+  { day: 2, label: 'Martes' }, // martes
+  { day: 3, label: 'Miércoles' }, // miércoles
+  { day: 4, label: 'Jueves' }, // jueves
+  { day: 5, label: 'Viernes' }, // viernes
+  { day: 6, label: 'Sábado' }, // sábado
+]; // cierra los días
 
-const armarFormularioSemanal = (idProfesional, horarioLaboral) => {
-  const rows = (Array.isArray(horarioLaboral) ? horarioLaboral : []).filter((r) => String(r.idProfesional) === String(idProfesional));
-  const form = {};
-  DIAS_ATENCION.forEach((day) => {
-    const dayRows = rows.filter((r) => Number(r.diaSemana) === day && r.horaEntrada != null && r.horaSalida != null);
-    const ranges = dayRows.slice(0, 2).map((r) => ({ in: r.horaEntrada, out: r.horaSalida }));
-    while (ranges.length < 2) ranges.push({ in: '', out: '' });
-    form[day] = { off: dayRows.length === 0, ranges };
-  });
-  return form;
-};
+const armarFormularioSemanal = (idProfesional, horarioLaboral) => { // arma el formulario semanal del profesional
+  const rows = (Array.isArray(horarioLaboral) ? horarioLaboral : []).filter((r) => String(r.idProfesional) === String(idProfesional)); // filtra los horarios guardados del profesional
+  const form = {}; // objeto donde se arma el formulario
+  DIAS_ATENCION.forEach((day) => { // recorre los días de atención
+    const dayRows = rows.filter((r) => Number(r.diaSemana) === day && r.horaEntrada != null && r.horaSalida != null); // horarios válidos de ese día
+    const ranges = dayRows.slice(0, 2).map((r) => ({ in: r.horaEntrada, out: r.horaSalida })); // toma hasta dos rangos de entrada y salida
+    while (ranges.length < 2) ranges.push({ in: '', out: '' }); // completa con rangos vacíos hasta llegar a dos
+    form[day] = { off: dayRows.length === 0, ranges }; // guarda el día: descanso si no tiene horarios
+  }); // cierra el recorrido de días
+  return form; // devuelve el formulario armado
+}; // cierra la función
 
-function Horarios({ profesionales, bloqueosPorFecha, horarioLaboral, onGuardarBloqueos, onGuardarHorarios, profesionalHorario, setProfesionalHorario, fechaHorario, setFechaHorario, horariosFijos }) {
-  const [aviso, setAviso] = useState(null);
-  const [formularioSemanal, setFormularioSemanal] = useState(() => armarFormularioSemanal(profesionalHorario, horarioLaboral));
-  const [guardando, setGuardando] = useState(false);
+function Horarios({ profesionales, bloqueosPorFecha, horarioLaboral, onGuardarBloqueos, onGuardarHorarios, profesionalHorario, setProfesionalHorario, fechaHorario, setFechaHorario, horariosFijos }) { // panel de horarios: recibe profesional, fecha, horarios y handlers
+  const [aviso, setAviso] = useState(null); // mensaje de feedback para el usuario
+  const [formularioSemanal, setFormularioSemanal] = useState(() => armarFormularioSemanal(profesionalHorario, horarioLaboral)); // formulario con los rangos por día
+  const [guardando, setGuardando] = useState(false); // bandera mientras se guarda
 
-  useEffect(() => { if (profesionalHorario) setFormularioSemanal(armarFormularioSemanal(profesionalHorario, horarioLaboral)); }, [profesionalHorario, horarioLaboral]);
+  useEffect(() => { if (profesionalHorario) setFormularioSemanal(armarFormularioSemanal(profesionalHorario, horarioLaboral)); }, [profesionalHorario, horarioLaboral]); // recarga el form si cambia el profesional o los horarios
 
-  if (!profesionalHorario || !Array.isArray(profesionales) || profesionales.length === 0) return <article className="simple-card admin-panel"><h2>Horarios</h2><p className="admin-note">Agregá un profesional para gestionar sus horarios.</p></article>;
+  if (!profesionalHorario || !Array.isArray(profesionales) || profesionales.length === 0) return <article className="simple-card admin-panel"><h2>Horarios</h2><p className="admin-note">Agregá un profesional para gestionar sus horarios.</p></article>; // si no hay profesional, pide agregar uno
 
-  const patronDia = patronDelDia(new Date(`${fechaHorario}T00:00:00`));
-  const cerrado = !patronDia;
-  const horariosDelDia = patronDia ? horariosDeLaSemana(horarioLaboral, profesionalHorario, patronDia, horariosFijos) : [];
-  const bloqueos = bloqueosDeLaFecha(bloqueosPorFecha, profesionalHorario, fechaHorario, horariosDelDia);
-  const diaTomado = bloqueos.length > 0 && horariosDelDia.length > 0 && bloqueos.length === horariosDelDia.length;
+  const patronDia = patronDelDia(new Date(`${fechaHorario}T00:00:00`)); // patrón de atención del día elegido
+  const cerrado = !patronDia; // domingo o lunes: día cerrado
+  const horariosDelDia = patronDia ? horariosDeLaSemana(horarioLaboral, profesionalHorario, patronDia, horariosFijos) : []; // horarios posibles de ese día
+  const bloqueos = bloqueosDeLaFecha(bloqueosPorFecha, profesionalHorario, fechaHorario, horariosDelDia); // bloqueos guardados para la fecha
+  const diaTomado = bloqueos.length > 0 && horariosDelDia.length > 0 && bloqueos.length === horariosDelDia.length; // verdadero si todos los horarios están bloqueados
 
-  const actualizarRango = (day, idx, field, value) => setFormularioSemanal((p) => ({ ...p, [day]: { ...p[day], ranges: p[day].ranges.map((r, i) => (i === idx ? { ...r, [field]: value } : r)) } }));
-  const toggleOff = (day) => setFormularioSemanal((p) => ({ ...p, [day]: { ...p[day], off: !p[day].off } }));
+  const actualizarRango = (day, idx, field, value) => setFormularioSemanal((p) => ({ ...p, [day]: { ...p[day], ranges: p[day].ranges.map((r, i) => (i === idx ? { ...r, [field]: value } : r)) } })); // cambia la entrada o salida de un rango
+  const toggleOff = (day) => setFormularioSemanal((p) => ({ ...p, [day]: { ...p[day], off: !p[day].off } })); // prende o apaga el día como descanso
 
-  const guardarSemanal = async () => {
-    const horarios = [];
-    for (const day of DIAS_ATENCION) {
-      const d = formularioSemanal[day];
-      if (!d || d.off) continue;
-      for (const r of d.ranges) {
-        if (!r.in && !r.out) continue;
-        if (!r.in || !r.out) {
-          setAviso({ type: 'error', message: `En ${DIAS.find((w) => w.day === day)?.label} cargaste un bloque incompleto: completá entrada y salida o vaciá ambos campos.` });
-          return false;
-        }
-        if (r.out <= r.in) {
-          setAviso({ type: 'error', message: `En ${DIAS.find((w) => w.day === day)?.label} la salida debe ser posterior a la entrada.` });
-          return false;
-        }
-        horarios.push({ diaSemana: day, horaEntrada: r.in, horaSalida: r.out });
-      }
-    }
-    setGuardando(true);
-    const ok = await onGuardarHorarios(profesionalHorario, horarios);
-    setGuardando(false);
-    setAviso(ok ? { type: 'success', message: 'Horario semanal guardado.' } : { type: 'error', message: 'No se pudieron guardar los horarios semanales. Revisá que estés conectado y con el servidor activo.' });
-    return ok;
-  };
+  const guardarSemanal = async () => { // valida y guarda el horario semanal
+    const horarios = []; // lista de rangos a guardar
+    for (const day of DIAS_ATENCION) { // recorre cada día
+      const d = formularioSemanal[day]; // datos del día
+      if (!d || d.off) continue; // salta los días de descanso
+      for (const r of d.ranges) { // recorre los rangos del día
+        if (!r.in && !r.out) continue; // salta los rangos vacíos
+        if (!r.in || !r.out) { // valida que no falte entrada o salida
+          setAviso({ type: 'error', message: `En ${DIAS.find((w) => w.day === day)?.label} cargaste un bloque incompleto: completá entrada y salida o vaciá ambos campos.` }); // avisa el bloque incompleto
+          return false; // corta porque hay error
+        } // cierra la validación
+        if (r.out <= r.in) { // valida que la salida sea posterior a la entrada
+          setAviso({ type: 'error', message: `En ${DIAS.find((w) => w.day === day)?.label} la salida debe ser posterior a la entrada.` }); // avisa el error
+          return false; // corta porque hay error
+        } // cierra la validación
+        horarios.push({ diaSemana: day, horaEntrada: r.in, horaSalida: r.out }); // agrega el rango válido
+      } // cierra los rangos
+    } // cierra los días
+    setGuardando(true); // muestra el estado de guardando
+    const ok = await onGuardarHorarios(profesionalHorario, horarios); // guarda los horarios en el backend
+    setGuardando(false); // termina el estado de guardando
+    setAviso(ok ? { type: 'success', message: 'Horario semanal guardado.' } : { type: 'error', message: 'No se pudieron guardar los horarios semanales. Revisá que estés conectado y con el servidor activo.' }); // avisa el resultado
+    return ok; // devuelve si salió bien
+  }; // cierra la función
 
-  const editar = async (body) => {
-    const ok = await onGuardarBloqueos(profesionalHorario, fechaHorario, body);
-    setAviso(ok ? { type: 'success', message: 'Bloqueos guardados.' } : { type: 'error', message: 'No se pudieron guardar los cambios. Revisá que estés conectado y con el servidor activo.' });
-    return ok;
-  };
-  const toggleDia = async () => { await editar(diaTomado ? { slots: [] } : { diaCompleto: true }); };
-  const toggleSlot = async (slot) => {
-    const tiene = bloqueos.includes(slot);
-    await editar({ slots: tiene ? bloqueos.filter((s) => s !== slot) : [...bloqueos, slot] });
-  };
+  const editar = async (body) => { // guarda los bloqueos de la fecha
+    const ok = await onGuardarBloqueos(profesionalHorario, fechaHorario, body); // manda los bloqueos al backend
+    setAviso(ok ? { type: 'success', message: 'Bloqueos guardados.' } : { type: 'error', message: 'No se pudieron guardar los cambios. Revisá que estés conectado y con el servidor activo.' }); // avisa el resultado
+    return ok; // devuelve si salió bien
+  }; // cierra la función
+  const toggleDia = async () => { await editar(diaTomado ? { slots: [] } : { diaCompleto: true }); }; // bloquea o desbloquea todo el día
+  const toggleSlot = async (slot) => { // bloquea o libera un horario suelto
+    const tiene = bloqueos.includes(slot); // mira si ya está bloqueado
+    await editar({ slots: tiene ? bloqueos.filter((s) => s !== slot) : [...bloqueos, slot] }); // quita o agrega el horario a la lista
+  }; // cierra la función
 
-  return (
-    <article className="simple-card admin-panel">
-      <h2>Horarios</h2>
-      <p className="admin-note">Definí el horario semanal de cada profesional y bloqueá días puntuales cuando lo necesites.</p>
-      <div className="admin-schedule-toolbar">
-        <div className="admin-select-group">
-          <label>Profesional</label>
-          <select value={profesionalHorario} onChange={(e) => setProfesionalHorario(e.target.value)}>
-            {profesionales.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-        </div>
-      </div>
-      {aviso ? <div className={`simple-feedback ${aviso.type} admin-feedback`}>{aviso.message}</div> : null}
+  return ( // devuelve el panel
+    <article className="simple-card admin-panel">{/* tarjeta contenedora */}
+      <h2>Horarios</h2>{/* título */}
+      <p className="admin-note">Definí el horario semanal de cada profesional y bloqueá días puntuales cuando lo necesites.</p>{/* explicación del panel */}
+      <div className="admin-schedule-toolbar">{/* barra de selección */}
+        <div className="admin-select-group">{/* selector de profesional */}
+          <label>Profesional</label>{/* etiqueta */}
+          <select value={profesionalHorario} onChange={(e) => setProfesionalHorario(e.target.value)}>{/* elige profesional */}
+            {profesionales.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}{/* opción por profesional */}
+          </select>{/* cierra el selector */}
+        </div>{/* cierra el selector */}
+      </div>{/* cierra la barra */}
+      {aviso ? <div className={`simple-feedback ${aviso.type} admin-feedback`}>{aviso.message}</div> : null}{/* mensaje de feedback si hay */}
 
-      <h3 className="admin-subtitle">Horario semanal</h3>
-      <p className="admin-note">Cada día puede tener hasta dos bloques (mañana y tarde) de 30 minutos en adelante. Desactivá el día si el profesional no trabaja.</p>
-      <div className="weekly-horarios">
-        {DIAS.map(({ day, label }) => {
-          const d = formularioSemanal[day];
-          return (
-            <div key={day} className={`weekly-day ${d?.off ? 'weekly-day-off' : ''}`}>
-              <div className="weekly-day-head">
-                <label className="weekly-toggle">
-                  <input type="checkbox" checked={!d?.off} onChange={() => toggleOff(day)} />
-                  {label}
-                </label>
-              </div>
-              <div className="weekly-ranges">
-                {(d?.ranges ?? []).map((r, i) => (
-                  <div key={i} className="weekly-range">
-                    <input type="time" disabled={d?.off} value={r.in} onChange={(e) => actualizarRango(day, i, 'in', e.target.value)} />
-                    <span>a</span>
-                    <input type="time" disabled={d?.off} value={r.out} onChange={(e) => actualizarRango(day, i, 'out', e.target.value)} />
-                  </div>
-                ))}
-              </div>
-              {d?.off ? <span className="weekly-off-badge">Descanso</span> : null}
-            </div>
-          );
-        })}
-      </div>
-      <div className="admin-form-actions">
-        <button type="button" className="simple-submit" disabled={guardando} onClick={guardarSemanal}>{guardando ? 'Guardando...' : 'Guardar horario semanal'}</button>
-        {!guardando && <button type="button" className="simple-submit secondary" onClick={() => { setFormularioSemanal(armarFormularioSemanal(profesionalHorario, horarioLaboral)); setAviso(null); }}>Descartar cambios</button>}
-      </div>
+      <h3 className="admin-subtitle">Horario semanal</h3>{/* título de la sección */}
+      <p className="admin-note">Cada día puede tener hasta dos bloques (mañana y tarde) de 30 minutos en adelante. Desactivá el día si el profesional no trabaja.</p>{/* ayuda de la sección */}
+      <div className="weekly-horarios">{/* grilla semanal */}
+        {DIAS.map(({ day, label }) => { // recorre los días laborables
+          const d = formularioSemanal[day]; // datos del día
+          return ( // devuelve la tarjeta del día
+            <div key={day} className={`weekly-day ${d?.off ? 'weekly-day-off' : ''}`}>{/* tarjeta del día */}
+              <div className="weekly-day-head">{/* encabezado del día */}
+                <label className="weekly-toggle">{/* etiqueta del interruptor */}
+                  <input type="checkbox" checked={!d?.off} onChange={() => toggleOff(day)} />{/* prende o apaga el día */}
+                  {label}{/* nombre del día */}
+                </label>{/* cierra la etiqueta */}
+              </div>{/* cierra el encabezado */}
+              <div className="weekly-ranges">{/* rangos del día */}
+                {(d?.ranges ?? []).map((r, i) => ( // recorre los rangos
+                  <div key={i} className="weekly-range">{/* fila del rango */}
+                    <input type="time" disabled={d?.off} value={r.in} onChange={(e) => actualizarRango(day, i, 'in', e.target.value)} />{/* hora de entrada */}
+                    <span>a</span>{/* separador entre horas */}
+                    <input type="time" disabled={d?.off} value={r.out} onChange={(e) => actualizarRango(day, i, 'out', e.target.value)} />{/* hora de salida */}
+                  </div>{/* cierra la fila */}
+                ))}{/* cierra los rangos */}
+              </div>{/* cierra los rangos del día */}
+              {d?.off ? <span className="weekly-off-badge">Descanso</span> : null}{/* marca el día de descanso */}
+            </div>{/* cierra la tarjeta */}
+          ); // termina la tarjeta
+        })}{/* cierra el recorrido de días */}
+      </div>{/* cierra la grilla */}
+      <div className="admin-form-actions">{/* botones de acciones */}
+        <button type="button" className="simple-submit" disabled={guardando} onClick={guardarSemanal}>{guardando ? 'Guardando...' : 'Guardar horario semanal'}</button>{/* guarda el horario semanal */}
+        {!guardando && <button type="button" className="simple-submit secondary" onClick={() => { setFormularioSemanal(armarFormularioSemanal(profesionalHorario, horarioLaboral)); setAviso(null); }}>Descartar cambios</button>}{/* vuelve a los datos guardados */}
+      </div>{/* cierra los botones */}
 
-      <h3 className="admin-subtitle">Bloqueos puntuales</h3>
-      <p className="admin-note">Elegí un día y bloqueá horarios sueltos o tomate el día completo. Los bloqueos se guardan y no se pueden reservar.</p>
-      <div className="admin-schedule-toolbar">
-        <div className="admin-select-group">
-          <label>Día</label>
-          <input type="date" min={minIso} max={maxIso} value={fechaHorario} onChange={(e) => e.target.value && setFechaHorario(e.target.value)} />
-        </div>
-      </div>
-      {cerrado ? (
-        <p className="admin-note">Este día es domingo o lunes, la barbería está cerrada. Elegí un día de martes a sábado.</p>
-      ) : (
-        <>
-          {diaTomado ? (
-            <div className="admin-day-off">
-              <p>Día tomado: todos los horarios están bloqueados.</p>
-              <button type="button" className="simple-submit" onClick={toggleDia}>Desbloquear todo el día</button>
-            </div>
-          ) : (
-            <button type="button" className="simple-submit" onClick={toggleDia}>Bloquear todo el día</button>
-          )}
-          <p className="admin-note">Tocá un horario para bloquearlo o liberarlo puntualmente.</p>
-          <div className="chip-grid admin-hours-grid">
-            {horariosDelDia.map((slot) => {
-              const blocked = bloqueos.includes(slot);
-              return <button key={slot} type="button" className={`simple-chip ${blocked ? 'occupied' : 'selected'}`} onClick={() => toggleSlot(slot)}>{slot}<small>{blocked ? 'Bloqueado' : 'Libre'}</small></button>;
-            })}
-          </div>
-        </>
-      )}
-    </article>
-  );
-}
-export default Horarios;
+      <h3 className="admin-subtitle">Bloqueos puntuales</h3>{/* título de la sección */}
+      <p className="admin-note">Elegí un día y bloqueá horarios sueltos o tomate el día completo. Los bloqueos se guardan y no se pueden reservar.</p>{/* ayuda de la sección */}
+      <div className="admin-schedule-toolbar">{/* barra de selección */}
+        <div className="admin-select-group">{/* selector de fecha */}
+          <label>Día</label>{/* etiqueta */}
+          <input type="date" min={minIso} max={maxIso} value={fechaHorario} onChange={(e) => e.target.value && setFechaHorario(e.target.value)} />{/* elige día entre hoy y 30 días */}
+        </div>{/* cierra el selector */}
+      </div>{/* cierra la barra */}
+      {cerrado ? ( // si es domingo o lunes
+        <p className="admin-note">Este día es domingo o lunes, la barbería está cerrada. Elegí un día de martes a sábado.</p>{/* avisa que está cerrado */}
+      ) : ( // si hay atención ese día
+        <> {/* fragmento con los bloqueos */}
+          {diaTomado ? ( // si todo el día está bloqueado
+            <div className="admin-day-off">{/* aviso de día tomado */}
+              <p>Día tomado: todos los horarios están bloqueados.</p>{/* texto del aviso */}
+              <button type="button" className="simple-submit" onClick={toggleDia}>Desbloquear todo el día</button>{/* libera todo el día */}
+            </div>{/* cierra el aviso */}
+          ) : ( // si no está tomado
+            <button type="button" className="simple-submit" onClick={toggleDia}>Bloquear todo el día</button>{/* bloquea todo el día */}
+          )}{/* cierra el condicional */}
+          <p className="admin-note">Tocá un horario para bloquearlo o liberarlo puntualmente.</p>{/* ayuda para horarios sueltos */}
+          <div className="chip-grid admin-hours-grid">{/* grilla de horarios */}
+            {horariosDelDia.map((slot) => { // recorre los horarios del día
+              const blocked = bloqueos.includes(slot); // mira si ese horario está bloqueado
+              return <button key={slot} type="button" className={`simple-chip ${blocked ? 'occupied' : 'selected'}`} onClick={() => toggleSlot(slot)}>{slot}<small>{blocked ? 'Bloqueado' : 'Libre'}</small></button>; // botón que bloquea o libera el horario
+            })}{/* cierra el recorrido */}
+          </div>{/* cierra la grilla */}
+        </>{/* cierra el fragmento */}
+      )}{/* cierra el condicional de día cerrado */}
+    </article>{/* cierra el panel */}
+  ); // termina el return
+} // cierra el componente
+export default Horarios; // exporta el componente para usarlo en Admin

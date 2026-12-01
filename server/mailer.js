@@ -1,50 +1,51 @@
-require("dotenv").config();
-const nodemailer = require("nodemailer");
+require("dotenv").config(); // carga las variables de entorno del .env
+const nodemailer = require("nodemailer"); // importa nodemailer para mandar mails
 
-const escaparHtml = (valor) => String(valor ?? "")
-  .replace(/&/g, "&amp;")
-  .replace(/</g, "&lt;")
-  .replace(/>/g, "&gt;")
-  .replace(/"/g, "&quot;")
-  .replace(/'/g, "&#39;");
+const escaparHtml = (valor) => String(valor ?? "") // convierte el valor a texto seguro
+  .replace(/&/g, "&amp;") // escapa el símbolo &
+  .replace(/</g, "&lt;") // escapa el menor que
+  .replace(/>/g, "&gt;") // escapa el mayor que
+  .replace(/"/g, "&quot;") // escapa las comillas dobles
+  .replace(/'/g, "&#39;"); // escapa las comillas simples
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASS,
-  },
-});
+const transporter = nodemailer.createTransport({ // arma el transportador de gmail
+  service: "gmail", // usa gmail como servicio
+  auth: { // datos de acceso
+    user: process.env.GMAIL_USER, // usuario desde el .env
+    pass: process.env.GMAIL_APP_PASS, // contraseña de app desde el .env
+  }, // cierra auth
+}); // cierra el transportador
 
-async function enviarMail({ para, asunto, html }) {
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASS) {
-    throw new Error("Faltan GMAIL_USER / GMAIL_APP_PASS en el .env del server.");
-  }
-  await transporter.sendMail({
-    from: `"Barberia" <${process.env.GMAIL_USER}>`,
-    to: para,
-    subject: asunto,
-    html,
-  });
-}
+async function enviarMail({ para, asunto, html }) { // envía un mail con los datos recibidos
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASS) { // si faltan las credenciales
+    throw new Error("Faltan GMAIL_USER / GMAIL_APP_PASS en el .env del server."); // avisa del error
+  } // cierra el if
+  await transporter.sendMail({ // manda el mail
+    from: `"Barberia" <${process.env.GMAIL_USER}>`, // remitente con el usuario del .env
+    to: para, // destinatario
+    subject: asunto, // asunto del mail
+    html, // contenido en HTML
+  }); // cierra el envío
+} // cierra enviarMail
 
-function formatearFecha(fecha) {
-  return new Intl.DateTimeFormat("es-AR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${fecha}T00:00:00`));
-}
+function formatearFecha(fecha) { // convierte la fecha a texto en español
+  return new Intl.DateTimeFormat("es-AR", { // formatea con formato argentino
+    weekday: "long", // día de la semana completo
+    day: "numeric", // día en número
+    month: "long", // mes completo
+    year: "numeric", // año en número
+  }).format(new Date(`${fecha}T00:00:00`)); // arma la fecha local y la devuelve
+} // cierra formatearFecha
 
-function htmlConfirmacionTurno({ cliente, servicio, profesional, fecha, hora, precio, duracion }) {
-  const fechaLegible = formatearFecha(fecha);
-  const precioArs = Number(precio).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    minimumFractionDigits: 0,
-  });
+function htmlConfirmacionTurno({ cliente, servicio, profesional, fecha, hora, precio, duracion }) { // arma el mail de confirmación
+  const fechaLegible = formatearFecha(fecha); // fecha en texto para el mail
+  const precioArs = Number(precio).toLocaleString("es-AR", { // precio en pesos argentinos
+    style: "currency", // lo muestra como moneda
+    currency: "ARS", // en pesos
+    minimumFractionDigits: 0, // sin decimales
+  }); // cierra el formato de precio
 
+  // devuelve el HTML del mail de confirmación del turno
   return `
   <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; padding:24px;">
     <div style="max-width:520px; margin:auto; background:#ffffff; border-radius:8px; padding:32px; color:#222222;">
@@ -62,10 +63,11 @@ function htmlConfirmacionTurno({ cliente, servicio, profesional, fecha, hora, pr
         Si necesitás cancelar o reprogramar, hacelo desde la app con al menos 24 horas de antelación.
       </p>
     </div>
-  </div>`;
-}
+  </div>`; // cierra el HTML del mail
+} // cierra htmlConfirmacionTurno
 
-function htmlRecuperacionPassword({ nombre, enlace }) {
+function htmlRecuperacionPassword({ nombre, enlace }) { // arma el mail para recuperar la contraseña
+  // devuelve el HTML del mail de recuperación de contraseña
   return `
   <div style="font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; padding:24px;">
     <div style="max-width:520px; margin:auto; background:#ffffff; border-radius:8px; padding:32px; color:#222222;">
@@ -77,7 +79,7 @@ function htmlRecuperacionPassword({ nombre, enlace }) {
       <p style="margin:0 0 8px; font-size:13px; color:#888888;">El link vence en 1 hora y sirve una sola vez.</p>
       <p style="margin:0; font-size:13px; color:#888888;">Si no pediste este cambio, ignorá este mail: tu contraseña actual sigue funcionando.</p>
     </div>
-  </div>`;
-}
+  </div>`; // cierra el HTML del mail
+} // cierra htmlRecuperacionPassword
 
-module.exports = { enviarMail, htmlConfirmacionTurno, htmlRecuperacionPassword, formatearFecha };
+module.exports = { enviarMail, htmlConfirmacionTurno, htmlRecuperacionPassword, formatearFecha }; // exporta las funciones del mailer
