@@ -51,7 +51,7 @@ mi-barberia/
 ├─ .env                  # Variables Vite (VITE_API_URL, VITE_GOOGLE_CLIENT_ID)
 ├─ src/
 │  ├─ main.jsx           # Punto de entrada; monta React en #root
-│  ├─ App.jsx            # EL CEREBRO: estado global + flujo de pantallas + handlers + llamadas API (761 líneas)
+│  ├─ App.jsx            # EL CEREBRO: estado global + flujo de pantallas + handlers + llamadas API (636 líneas)
 │  ├─ App.css / index.css
 │  ├─ datos/semilla.js           # Horarios fijos de respaldo (09-12 y 15-17)
 │  ├─ servicios/api.js           # Capa única de fetch al backend
@@ -107,6 +107,7 @@ Para el login con Google **no hicieron falta columnas nuevas**: se busca o crea 
 - **Disponibilidad** = horario del profesional − (turnos ocupados + bloqueos + horarios de hoy ya pasados).
 - **Cancelar/reprogramar** solo con **> 24 h** de antelación para el cliente; el admin puede hacerlo sin ese plazo para corregir la agenda.
 - Reglas validadas **en el frontend Y en el backend** (para que no se salteen llamando la API a mano).
+- **Teléfono**: solo dígitos, entre **6 y 20** (sin `+`, espacios ni guiones). Se valida en el **frontend**, en la **API** y con un `CHECK` en **SQL Server**.
 - **Anti doble-reserva**: chequeo de ocupación + INSERT dentro de una **transacción SQL `SERIALIZABLE`** (evita que dos clientes tomen el mismo horario a la vez).
 - **Horario de respaldo**: si un profesional no tiene `HorarioLaboral` cargado, se usan los horarios de `semilla.js`.
 
@@ -147,5 +148,23 @@ npm install; npm run dev        # http://localhost:5173
 cd server; npm install; npm start   # http://localhost:3000
 ```
 Requiere SQL Server accesible y `server/.env` con las credenciales. Para Google, además, `VITE_GOOGLE_CLIENT_ID` en `.env` y `GOOGLE_CLIENT_ID` en `server/.env` (mismo valor; ver `E:\Estudiar_PP2\GOOGLE_LOGIN.md`). `npm run lint` corre oxlint; no hay tests.
+
+---
+
+## 10. Atajos para encontrar cosas en el código (para la presentación)
+
+Los 2 CSS y los textos visibles de los 16 JSX tienen comentarios con 5 categorías para buscar con `Ctrl + F`:
+
+| Buscar | Qué encuentra |
+|---|---|
+| `BUSCAR FONDO` | fondo de pantalla, tarjetas, `--bg-0` / `--bg-1` |
+| `BUSCAR BOTON` | estilos y textos de botones, chips, pestañas y links |
+| `BUSCAR COLOR` | dorados, cobres, bordes, sombras y acentos |
+| `BUSCAR TEXTO` | tipografías, títulos, avisos, labels y placeholders |
+| `BUSCAR ESTADO` | éxito, error, ocupado, libre, cerrado, hoy |
+
+- También se puede buscar **el texto visible tal cual** (ej. `Bloquear todo el día`) o **sin acentos y en minúsculas** (ej. `iniciar sesion`), porque cada comentario incluye un alias en ASCII.
+- Los dos CSS tienen la **leyenda de categorías arriba de todo**.
+- Total: **439 marcas en 18 archivos** (2 CSS + 16 JSX). No cambian nada visual ni la lógica: son solo comentarios.
 
 **En una frase**: es un turnero full-stack hecho con React + Vite en el front, Express + SQL Server en el back, con autenticación JWT por roles, validaciones de negocio duplicadas en cliente y servidor, y despliegue gratuito en Vercel.

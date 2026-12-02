@@ -5,7 +5,7 @@ export const fechaAIso = (value) => { // convierte una fecha a ISO (YYYY-MM-DD)
   const d = value instanceof Date ? value : new Date(`${String(value).trim().split('T')[0]}T00:00:00`) // acepta un Date o un texto
   if (Number.isNaN(d.getTime())) return '' // si no es v?lida, devuelve vac?o
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` // arma el a?o, mes y d?a con dos d?gitos
-} // cierra la funci?n
+}
 
 export const esDiaCerrado = (weekday) => weekday === 0 || weekday === 1 // domingo y lunes est?n cerrados
 
@@ -13,14 +13,14 @@ export const formatoFecha = (date) => { // devuelve el d?a y la fecha para mostr
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return { label: '—', date: 'sin fecha' } // si no es una Date v?lida, devuelve guiones
   const [weekday, day, month] = formateadorFecha.format(date).split(' ') // separa d?a de semana, n?mero y mes
   return { label: weekday.replace(/[.,]/g, ''), date: `${day} ${month}` } // limpia los puntos y devuelve etiqueta + fecha
-} // cierra la funci?n
+}
 
 export const patronDelDia = (date) => { // devuelve el patr?n del d?a (mar, mie, etc.)
   const weekday = date.getDay() // toma el n?mero de d?a de la semana
   if (esDiaCerrado(weekday)) return null // si est? cerrado, no hay patr?n
   const mapping = { 2: 'mar', 3: 'mie', 4: 'jue', 5: 'vie', 6: 'sab' } // mapa de n?mero de d?a a patr?n
   return mapping[weekday] ?? null // devuelve el patr?n o null
-} // cierra la funci?n
+}
 
 export const datosDelDia = (fechaIso) => { // devuelve los datos del d?a de una fecha ISO
   const iso = fechaAIso(fechaIso) // normaliza la fecha
@@ -29,7 +29,7 @@ export const datosDelDia = (fechaIso) => { // devuelve los datos del d?a de una 
   const pat = patronDelDia(d) // calcula el patr?n del d?a
   const lbl = formatoFecha(d) // calcula la etiqueta para mostrar
   return { idDia: pat ?? 'dom', etiquetaDia: lbl.label, fechaDia: lbl.date } // devuelve todo junto
-} // cierra la funci?n
+}
 
 const MINUTOS_POR_SLOT = 30 // cada turno ocupa 30 minutos
 export const DIAS_ATENCION = [2, 3, 4, 5, 6] // d?as h?biles de atenci?n
@@ -43,7 +43,7 @@ export const horaAMinutos = (time) => { // convierte "HH:MM" a minutos
   const min = Number(m[2]) // toma los minutos
   if (h > 23 || min > 59) return NaN // valida que est?n en rango
   return h * 60 + min // devuelve los minutos totales
-} // cierra la funci?n
+}
 export const minutosAHora = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}` // convierte minutos a "HH:MM"
 
 const generarHorariosDelRango = (start, end) => { // genera los horarios entre dos horas
@@ -53,18 +53,18 @@ const generarHorariosDelRango = (start, end) => { // genera los horarios entre d
   if (!Number.isFinite(s) || !Number.isFinite(e) || e < s) return slots // si algo est? mal, devuelve la lista vac?a
   for (let m = s; m <= e; m += MINUTOS_POR_SLOT) slots.push(minutosAHora(m)) // de 30 en 30 minutos hasta el final
   return slots // devuelve la lista
-} // cierra la funci?n
+}
 
 export const horariosDeLaSemana = (horarioLaboral, idProfesional, patronDia, horariosRespaldo) => { // horarios del d?a seg?n la base o el respaldo
   const diaJS = patronADia[patronDia] // n?mero de d?a en JS
   const rows = (Array.isArray(horarioLaboral) ? horarioLaboral : []).filter((r) => // filtra las filas del profesional y del d?a
     String(r.idProfesional) === String(idProfesional) && Number(r.diaSemana) === diaJS && // compara profesional y d?a
     r.horaEntrada != null && r.horaSalida != null // y que tengan hora de entrada y salida
-  ) // cierra el filtro
+  )
   if (rows.length === 0) return Array.isArray(horariosRespaldo) ? [...horariosRespaldo] : [] // si no hay filas, usa los horarios fijos
   const ranges = rows.map((r) => ({ start: r.horaEntrada, end: r.horaSalida })) // arma los rangos entrada/salida
   return [...new Set(ranges.flatMap((r) => generarHorariosDelRango(r.start, r.end)))].sort() // genera, quita repetidos y ordena
-} // cierra la funci?n
+}
 
 const fechaHoraDelTurno = (booking) => { // arma la fecha y hora de un turno
   if (!booking?.fecha || !booking?.hora) return null // sin fecha o sin hora, no hay fecha
@@ -82,19 +82,19 @@ const fechaHoraDelTurno = (booking) => { // arma la fecha y hora de un turno
     const mm = timeParts[1].padStart(2, '0') // minutos con dos d?gitos
     const ss = (timeParts[2] || '00').padStart(2, '0') // segundos con dos d?gitos (o 00)
     timeStr = `${hh}:${mm}:${ss}` // arma "HH:MM:SS"
-  } // cierra el if
+  }
 
   const dt = new Date(`${dateStr}T${timeStr}`) // crea el Date con fecha y hora
   return Number.isNaN(dt.getTime()) ? null : dt // si no es v?lido, devuelve null
-} // cierra la funci?n
+}
 
 export const sePuedeCancelar = (booking) => { // se puede cancelar con m?s de 24 horas
   const dt = fechaHoraDelTurno(booking) // calcula la fecha del turno
   if (!dt) return false   // sin fecha v?lida, no se puede
   return (dt.getTime() - Date.now()) / 36e5 > 24 // compara con ahora y pide m?s de 24 horas
-} // cierra la funci?n
+}
 
-export const estadoDelTurno = (estado, fechaIso, hora) => { // define el estado del turno
+export const estadoDelTurno = (estado, fechaIso, hora) => {
   const e = String(estado ?? '') // normaliza el estado que vino
   if (e === 'Cancelado') return 'Cancelado' // cancelado se mantiene
   if (e === 'Completado') return 'Completado' // completado se mantiene
@@ -102,7 +102,7 @@ export const estadoDelTurno = (estado, fechaIso, hora) => { // define el estado 
   const dateStr = String(fechaIso ?? '').split('T')[0] // fecha sin la hora
   const yaPaso = dateStr && hora ? new Date(`${dateStr}T${hora}:00`) < new Date() : false // si la fecha/hora ya pas?...
   return yaPaso ? 'Expirado' : 'Confirmado' // devuelve Expirado o Confirmado
-} // cierra la funci?n
+}
 
 export const formatoCuentaRegresiva = (booking) => { // texto de la cuenta regresiva
   const dt = fechaHoraDelTurno(booking) // calcula la fecha del turno
@@ -117,13 +117,13 @@ export const formatoCuentaRegresiva = (booking) => { // texto de la cuenta regre
   if (days > 0) return `En ${days} día${days === 1 ? '' : 's'} a las ${t}` // si faltan d?as, lo dice
   if (hours > 0) return `Hoy a las ${t} · faltan ${hours} h` // si es hoy, dice la hora y cu?nto falta
   return `En ${Math.max(minutes, 1)} min` // si no, dice los minutos
-} // cierra la funci?n
+}
 
 const filasDeBloqueo = (bloqueosPorFecha, idProfesional, fecha) => { // filtra los bloqueos del profesional y la fecha
   if (!Array.isArray(bloqueosPorFecha)) return [] // si no hay lista, devuelve vac?o
   const dateStr = String(fecha).trim().split('T')[0] // fecha sin la hora
   return bloqueosPorFecha.filter((b) => String(b.idProfesional) === String(idProfesional) && String(b.fecha).trim().split('T')[0] === dateStr) // compara profesional y fecha
-} // cierra la funci?n
+}
 
 export const bloqueosDeLaFecha = (bloqueosPorFecha, idProfesional, fecha, horariosFijos) => { // horarios bloqueados de una fecha
   const rows = filasDeBloqueo(bloqueosPorFecha, idProfesional, fecha) // toma las filas del d?a
@@ -133,14 +133,14 @@ export const bloqueosDeLaFecha = (bloqueosPorFecha, idProfesional, fecha, horari
     const min = horaAMinutos(crudo) // la pasa a minutos
     return Number.isFinite(min) ? minutosAHora(min) : null // devuelve HH:MM o null
   }).filter(Boolean) // quita los valores nulos
-} // cierra la funci?n
+}
 
 export const horariosPasados = (fecha, horarios, ahora = new Date()) => { // horarios de hoy que ya pasaron
   const dateStr = String(fecha).trim().split('T')[0] // fecha sin la hora
   if (dateStr !== fechaAIso(ahora)) return [] // si no es hoy, no hay horarios pasados
   const minAhora = ahora.getHours() * 60 + ahora.getMinutes() // minutos actuales
   return (Array.isArray(horarios) ? horarios : []).filter((s) => horaAMinutos(s) <= minAhora) // filtra los horarios que ya pasaron
-} // cierra la funci?n
+}
 
 export const horariosLibresDelDia = (turnosOcupados, idProfesional, fecha, horariosFijos, bloqueosPorFecha, horarioLaboral, duracionMinutos = MINUTOS_POR_SLOT) => { // calcula los horarios libres del d?a
   const pat = patronDelDia(new Date(`${fecha}T00:00:00`)) // patr?n del d?a
@@ -157,8 +157,8 @@ export const horariosLibresDelDia = (turnosOcupados, idProfesional, fecha, horar
       const inicio = horaAMinutos(s) // minutos de inicio del horario
       for (let m = inicio; m < inicio + duracion; m += MINUTOS_POR_SLOT) { // revisa cada bloque de 30 minutos
         if (blocked.has(minutosAHora(m))) return false // si alguno est? ocupado, descarta el horario
-      } // cierra el for
-    } // cierra el if
+      }
+    }
     return true // devuelve el horario libre
-  }) // cierra el filtro
-} // cierra la funci?n
+  })
+}

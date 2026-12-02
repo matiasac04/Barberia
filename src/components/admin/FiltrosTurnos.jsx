@@ -6,27 +6,27 @@ function FiltrosTurnos({ profesionales, etiquetasEstado, filtroProfesional, setF
   return ( // devuelve la barra de filtros
     <div className="admin-schedule-toolbar">{/* barra de filtros */}
       <div className="admin-select-group">{/* filtro por profesional */}
-        <label>Profesional</label>{/* etiqueta */}
+        <label>Profesional</label>{/* BUSCAR TEXTO: etiqueta */}
         <select value={filtroProfesional} onChange={(e) => setFiltroProfesional(e.target.value)}>{/* elige profesional */}
-          <option value="todos">Todos los profesionales</option>{/* opción sin filtro */}
+          <option value="todos">Todos los profesionales</option>{/* BUSCAR TEXTO: opción sin filtro · opcion sin filtro */}
           {profesionales.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}{/* opción por profesional */}
-        </select>{/* cierra el selector */}
-      </div>{/* cierra el filtro */}
+        </select>
+      </div>
       <div className="admin-select-group">{/* filtro por estado */}
-        <label>Estado</label>{/* etiqueta */}
+        <label>Estado</label>{/* BUSCAR TEXTO: etiqueta */}
         <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>{/* elige estado */}
-          <option value="todos">Todos los estados</option>{/* opción sin filtro */}
+          <option value="todos">Todos los estados</option>{/* BUSCAR TEXTO: opción sin filtro · opcion sin filtro */}
           {estados.map(([value, label]) => <option key={value} value={value}>{label}</option>)}{/* opción por estado */}
-        </select>{/* cierra el selector */}
-      </div>{/* cierra el filtro */}
+        </select>
+      </div>
       <div className="admin-select-group">{/* filtro por fecha */}
-        <label>Fecha</label>{/* etiqueta */}
+        <label>Fecha</label>{/* BUSCAR TEXTO: etiqueta */}
         <input type="date" value={filtroFecha} onChange={(e) => setFiltroFecha(e.target.value)} />{/* elige fecha */}
-      </div>{/* cierra el filtro */}
+      </div>
       <div className="admin-select-group">{/* botón de limpieza */}
-        <button type="button" className="auth-submit secondary" onClick={limpiar} disabled={!hayFiltros}>Limpiar filtros</button>{/* limpia los filtros, disabled si no hay ninguno */}
-      </div>{/* cierra el botón */}
-    </div>{/* cierra la barra */}
-  ); // termina el return
-} // cierra el componente
+        <button type="button" className="auth-submit secondary" onClick={limpiar} disabled={!hayFiltros}>Limpiar filtros</button>{/* BUSCAR BOTON: limpia los filtros, disabled si no hay ninguno · boton limpiar filtros */}
+      </div>
+    </div>
+  );
+}
 export default FiltrosTurnos; // exporta el componente para reutilizarlo

@@ -10,7 +10,7 @@ const peticion = async (path, { method = "GET", token, body, headers = {} } = {}
     const err = new Error("No pudimos conectar con el servidor. Revisá que esté levantado y que tu conexión a internet esté bien."); // crea un error bien claro
     err.status = 0; // lo marca como error sin conexion
     throw err; // lo lanza para arriba
-  } // cierra el bloque de conexion fallida
+  }
   const data = await res.json().catch(() => ({})); // lee el JSON (o un objeto vacio)
   if (!res.ok) { // si el servidor respondio error...
     const err = new Error(data.error || data.mensaje || data.message || "Error en la solicitud al servidor."); // toma el mensaje que devolvio
@@ -21,18 +21,18 @@ const peticion = async (path, { method = "GET", token, body, headers = {} } = {}
       if (Number.isFinite(esperar) && esperar > 0) { // si hay un tiempo valido...
         const min = Math.ceil(esperar / 60); // lo pasa a minutos
         err.message += ` Podés volver a intentar en unos ${min} minuto${min === 1 ? "" : "s"}.`; // agrega cuantos minutos esperar
-      } // cierra el if del tiempo
-    } // cierra el if del 429
+      }
+    }
     throw err; // lanza el error
-  } // cierra el if de respuesta mala
+  }
   return data; // devuelve los datos
-}; // cierra el helper
+};
 
 const base64Utf8 = (texto) => { // codifica un texto a base64 en UTF-8
   let binario = ''; // arranca vacio
   for (const byte of new TextEncoder().encode(texto)) binario += String.fromCharCode(byte); // convierte cada byte en caracter
   return btoa(binario); // lo pasa a base64
-}; // cierra la funcion
+};
 
 export const registrarCliente = (datos) => peticion("/registro", { method: "POST", body: datos }); // registra un cliente nuevo
 export const loginCliente = (email, password) => peticion("/login", { method: "POST", headers: { Authorization: `Basic ${base64Utf8(`${email}:${password}`)}` } }); // inicia sesion con mail y clave

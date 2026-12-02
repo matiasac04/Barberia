@@ -1,23 +1,69 @@
+/* ------------------------------------------------------------
+   ATAJOS DE BÚSQUEDA (Ctrl+F):
+   BUSCAR FONDO   -> color o imagen de fondo
+   BUSCAR BOTON   -> botones, chips, pestañas y links
+   BUSCAR COLOR   -> dorados, bordes, sombras y acentos
+   BUSCAR TEXTO   -> tipografías y textos
+   BUSCAR ESTADO  -> éxito, error, ocupado, cerrado, libre
+   ------------------------------------------------------------ */
 
+* { box-sizing: border-box; }  /* el padding y el borde no agrandan el ancho */
 
-* { box-sizing: border-box; }
-:root { font-family: "Outfit", "Segoe UI", system-ui, sans-serif; line-height: 1.5; font-weight: 400; color: #f7f0e1; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; --font-display: "Playfair Display", Georgia, "Times New Roman", serif; --font-body: "Outfit", "Segoe UI", system-ui, sans-serif; --bg-0: #0d0a06; --bg-1: #17110a; --card: rgba(31, 23, 14, 0.72); --card-soft: rgba(255, 255, 255, 0.035); --card-strong: rgba(255, 255, 255, 0.07); --line: rgba(236, 190, 100, 0.14); --line-soft: rgba(236, 190, 100, 0.09); --line-strong: rgba(236, 190, 100, 0.3); --gold: #e6b254; --gold-soft: #f3cf85; --gold-deep: #b98a33; --copper: #ef9f5f; --gold-gradient: linear-gradient(135deg, #f0c877 0%, #e0a83f 55%, #c98f2e 100%); --gold-ink: #241a08; --text-hi: #f7f0e1; --text-mid: #d2c7b2; --text-low: #8e8271; --ok: #7fd6a2; --ok-bg: rgba(63, 185, 120, 0.14); --err: #f1999b; --err-bg: rgba(224, 92, 96, 0.14); --radius-lg: 24px; --radius-md: 16px; --radius-sm: 12px; --shadow-card: 0 24px 60px rgba(0, 0, 0, 0.42); --shadow-pop: 0 30px 80px rgba(0, 0, 0, 0.55); color-scheme: dark; }
+:root {  /* variables globales del tema (colores, fuentes, sombras) */
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;  /* BUSCAR TEXTO: fuente base de la app */
+  line-height: 1.5;  /* altura de línea base */
+  font-weight: 400;  /* BUSCAR TEXTO: grosor de texto normal */
+  color: #f7f0e1;  /* BUSCAR TEXTO: color de texto por defecto */
+  font-synthesis: none;  /* no inventa negritas/cursivas */
+  text-rendering: optimizeLegibility;  /* prioriza legibilidad */
+  -webkit-font-smoothing: antialiased;  /* BUSCAR TEXTO: suaviza la fuente en Chrome/Safari */
+  -moz-osx-font-smoothing: grayscale;  /* BUSCAR TEXTO: suaviza la fuente en Firefox */
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;  /* BUSCAR TEXTO: fuente de títulos · fuente de titulos */
+  --font-body: "Outfit", "Segoe UI", system-ui, sans-serif;  /* BUSCAR TEXTO: fuente del cuerpo */
+  --bg-0: #0d0a06;  /* BUSCAR FONDO: fondo principal (casi negro) */
+  --bg-1: #17110a;  /* BUSCAR FONDO: fondo secundario (marrón oscuro) · fondo secundario (marron oscuro) */
+  --card: rgba(31, 23, 14, 0.72);  /* BUSCAR FONDO: fondo de tarjetas */
+  --card-soft: rgba(255, 255, 255, 0.035);  /* BUSCAR FONDO: fondo suave de tarjetas */
+  --card-strong: rgba(255, 255, 255, 0.07);  /* BUSCAR FONDO: fondo más visible (hover) · fondo mas visible (hover) */
+  --line: rgba(236, 190, 100, 0.14);  /* BUSCAR COLOR: borde normal */
+  --line-soft: rgba(236, 190, 100, 0.09);  /* BUSCAR COLOR: borde suave */
+  --line-strong: rgba(236, 190, 100, 0.3);  /* BUSCAR COLOR: borde marcado */
+  --gold: #e6b254;  /* BUSCAR COLOR: dorado principal (acento) */
+  --gold-soft: #f3cf85;  /* BUSCAR COLOR: dorado claro (textos y links) */
+  --gold-deep: #b98a33;  /* BUSCAR COLOR: dorado oscuro */
+  --copper: #ef9f5f;  /* BUSCAR COLOR: cobre (segundo acento) */
+  --gold-gradient: linear-gradient(135deg, #f0c877 0%, #e0a83f 55%, #c98f2e 100%);  /* BUSCAR COLOR: degradado dorado de botones */
+  --gold-ink: #241a08;  /* BUSCAR COLOR: texto oscuro sobre dorado */
+  --text-hi: #f7f0e1;  /* BUSCAR TEXTO: texto principal */
+  --text-mid: #d2c7b2;  /* BUSCAR TEXTO: texto secundario */
+  --text-low: #8e8271;  /* BUSCAR TEXTO: texto apagado (ayudas) */
+  --ok: #7fd6a2;  /* BUSCAR ESTADO: verde de éxito · verde de exito */
+  --ok-bg: rgba(63, 185, 120, 0.14);  /* BUSCAR ESTADO: fondo verde de éxito · fondo verde de exito */
+  --err: #f1999b;  /* BUSCAR ESTADO: rojo de error */
+  --err-bg: rgba(224, 92, 96, 0.14);  /* BUSCAR ESTADO: fondo rojo de error */
+  --radius-lg: 24px;  /* borde redondeado grande */
+  --radius-md: 16px;  /* borde redondeado mediano */
+  --radius-sm: 12px;  /* borde redondeado chico */
+  --shadow-card: 0 24px 60px rgba(0, 0, 0, 0.42);  /* BUSCAR COLOR: sombra de tarjetas */
+  --shadow-pop: 0 30px 80px rgba(0, 0, 0, 0.55);  /* BUSCAR COLOR: sombra de paneles elevados */
+  color-scheme: dark;  /* BUSCAR COLOR: avisa al navegador que el tema es oscuro */
+}
 
-html { scroll-behavior: smooth; }
-body { margin: 0; min-width: 320px; background: var(--bg-0); }
-a { color: inherit; }
-#root { min-height: 100svh; }
-h1, h2, h3, p { margin: 0; }
-button, input, select { font: inherit; }
-button { cursor: pointer; }
-::selection { background: rgba(230, 178, 84, 0.32); color: #fff7e6; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.25); }
-::-webkit-scrollbar-thumb { background: rgba(230, 178, 84, 0.28); border-radius: 999px; border: 2px solid var(--bg-0); }
-::-webkit-scrollbar-thumb:hover { background: rgba(230, 178, 84, 0.45); }
-button:focus, input:focus, select:focus { outline: none; }
-button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+html { scroll-behavior: smooth; }  /* el scroll salta suave */
+body { margin: 0; min-width: 320px; background: var(--bg-0); }  /* BUSCAR FONDO: sin márgenes y fondo del tema · sin margenes y fondo del tema */
+a { color: inherit; }  /* BUSCAR TEXTO: los links toman el color del texto */
+#root { min-height: 100svh; }  /* la app ocupa toda la altura de la pantalla */
+h1, h2, h3, p { margin: 0; }  /* BUSCAR TEXTO: saca los márgenes por defecto · saca los margenes por defecto */
+button, input, select { font: inherit; }  /* BUSCAR BOTON: los controles usan la fuente del tema */
+button { cursor: pointer; }  /* BUSCAR BOTON: manito al pasar por un botón · manito al pasar por un boton */
+::selection { background: rgba(230, 178, 84, 0.32); color: #fff7e6; }  /* BUSCAR FONDO: color al seleccionar texto */
+::-webkit-scrollbar { width: 10px; height: 10px; }  /* BUSCAR COLOR: ancho de la barra de scroll */
+::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.25); }  /* BUSCAR FONDO: fondo de la barra */
+::-webkit-scrollbar-thumb { background: rgba(230, 178, 84, 0.28); border-radius: 999px; border: 2px solid var(--bg-0); }  /* BUSCAR FONDO: parte que se arrastra */
+::-webkit-scrollbar-thumb:hover { background: rgba(230, 178, 84, 0.45); }  /* BUSCAR FONDO: scroll más visible al pasar · scroll mas visible al pasar */
+button:focus, input:focus, select:focus { outline: none; }  /* BUSCAR BOTON: saca el borde azul por defecto */
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }  /* BUSCAR BOTON: borde dorado al navegar con teclado */
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {  /* si el usuario pidió menos animaciones */
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }  /* apaga animaciones y transiciones */
 }

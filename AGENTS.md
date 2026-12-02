@@ -20,10 +20,11 @@ Spa de barbería (reservas de turnos) en React 19 + Vite 8, sin TypeScript, con 
 - `currentUser.role` en `App.jsx` decide si se renderiza `Admin` o el turnero del cliente.
 
 ## Reglas de dominio
-- Domingos y lunes cerrados (`esDiaCerrado`), ventana de reservas: hoy + 30 días (App.jsx:11-15).
+- Domingos y lunes cerrados (`esDiaCerrado`), ventana de reservas: hoy + 30 días (`calendarEnd` en `App.jsx`).
 - Horarios fijos en `horariosFijos` (src/datos/semilla.js): de 09:00–12:00 y 15:00–17:00 (con break de almuerzo). Activos si no hay `HorarioLaboral` en la DB.
 - Disponibilidad = `horariosFijos` menos bloqueos, horarios ya reservados y horarios de hoy que ya pasaron (`funciones.js` → `horariosLibresDelDia` / `horariosPasados`; el backend también rechaza con 400 en POST/PATCH).
-- Las cancelaciones solo se permiten con >24 h de antelación (`sePuedeCancelar`, src/utilidades/funciones.js:62).
+- Las cancelaciones solo se permiten con >24 h de antelación (`sePuedeCancelar`, `src/utilidades/funciones.js`).
+- Teléfono: solo dígitos, 6–20, sin `+`; se valida en el frontend (`App.jsx`), en `server/validaciones.js` y con `CHECK` en las tablas (`BD/*.sql`).
 
 ## Fuentes de verdad del estado
 - Horario fijo de respaldo: `src/datos/semilla.js` (`horariosFijos`). Son fallback de arranque; la DB es la fuente real.
@@ -41,6 +42,7 @@ Spa de barbería (reservas de turnos) en React 19 + Vite 8, sin TypeScript, con 
 - Precios en ARS formateados con `toLocaleString('es-AR')`; fechas con `Intl.DateTimeFormat('es-AR')`.
 - Los imports de componentes usan extensiones mezcladas (`.jsx` a veces, a veces no); Vite los resuelve igual.
 - React Compiler no está habilitado; React StrictMode activo en `main.jsx`.
+- Comentarios de búsqueda: los CSS y los textos visibles de los JSX llevan `BUSCAR FONDO|BOTON|COLOR|TEXTO|ESTADO` (leyenda arriba de cada CSS). Al editar estilos o textos, mantener el comentario y su alias sin acentos (ej. `Iniciar sesion`) para ubicarlos con `Ctrl+F`; no borrarlos.
 
 ## Entorno
 - Node `^20.19.0 || >=22.12.0` (requisito de Vite 8).

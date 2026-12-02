@@ -1,6 +1,6 @@
 require('dotenv').config(); // carga las variables de entorno del .env
 
-const sql = require('mssql'); // importa el driver de SQL Server
+const sql = require('mssql');
 
 const config = { // datos para conectar a la base
     user: process.env.usuario_bd, // usuario desde el .env
@@ -32,9 +32,9 @@ async function getPool() { // devuelve un pool de conexiones listo
                     lastPoolCheck = Date.now(); // actualiza el chequeo
                     return pool; // devuelve el pool que funciona
                 } catch { // si la prueba falló
-                    try { await pool.close(); } catch {} // cierra el pool viejo sin romper
+                    try { await pool.close(); } catch {}
                     pool = undefined; // lo marca como inexistente
-                } // cierra el catch
+                }
             }
 
             try { // intenta conectar

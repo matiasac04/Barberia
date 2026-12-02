@@ -1,11 +1,11 @@
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';  
-import './App.css';  
-import Admin from './components/admin/Admin';                 
-import Inicio from './components/cliente/Inicio';             
-import IniciarSesion from './components/ingreso/IniciarSesion'; 
-import MisTurnos from './components/cliente/MisTurnos';       
-import WhatsApp from './components/comunes/WhatsApp';        
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './App.css';
+import Admin from './components/admin/Admin';
+import Inicio from './components/cliente/Inicio';
+import IniciarSesion from './components/ingreso/IniciarSesion';
+import MisTurnos from './components/cliente/MisTurnos';
+import WhatsApp from './components/comunes/WhatsApp';
 import { horariosFijos } from './datos/semilla';
 import { actualizarProfesional, actualizarServicio, actualizarTurno, cancelarTurno, crearProfesional, crearServicio, eliminarProfesional, eliminarServicio, eliminarTurno, guardarBloqueos, guardarHorarios, loginCliente, loginConGoogle, obtenerBloqueos, obtenerHorarios, obtenerProfesionales, obtenerServicios, obtenerTurnos, obtenerTurnosCliente, obtenerTurnosDisponibles, obtenerTurnosOcupados, registrarCliente, reservarTurno, restablecerPassword, solicitarRecuperacion, verificarToken } from './servicios/api';
 import { sePuedeCancelar, formatoFecha, bloqueosDeLaFecha, patronDelDia, horariosDeLaSemana, horariosPasados, esDiaCerrado, estadoDelTurno, datosDelDia, fechaAIso, horaAMinutos, minutosAHora } from './utilidades/funciones';
@@ -71,7 +71,7 @@ function App() {
     verificarToken(token)
       .then(() => { if (cancelado) return; setAvisoAcceso({ type: 'success', message: currentUser.role === 'admin' ? 'Bienvenido administrador.' : `Sesión iniciada con ${currentUser.email}.` }); })
       .catch((error) => { if (!cancelado && (error?.status === 401 || error?.status === 403)) expulsarPorSesion(); });
-    return () => { cancelado = true; };  
+    return () => { cancelado = true; };
   }, [token, currentUser, expulsarPorSesion]);
 
   const cargarProfesionales = useCallback(async () => {
@@ -163,9 +163,9 @@ function App() {
 
   const idPedidoDisponibilidad = useRef(0);
   const cargarDisponibilidad = useCallback(() => {
-    if (!token || !fechaSeleccionada || !profesionalSeleccionado) return;  
+    if (!token || !fechaSeleccionada || !profesionalSeleccionado) return;
     const idPedido = ++idPedidoDisponibilidad.current;
-    setLoadingAvailability(true);  
+    setLoadingAvailability(true);
     obtenerTurnosDisponibles(fechaSeleccionada, profesionalSeleccionado, token)
       .then((r) => {
         if (idPedido !== idPedidoDisponibilidad.current) return;
@@ -234,8 +234,8 @@ function App() {
   }, [rangoReservado, turnosConfirmados, normalizarHoraApi, finDelTurno]);
 
   const turnosOcupados = useMemo(() => {
-    const snap = {};  
-    const meter = (idProfesional, dayKey, time) => {  
+    const snap = {};
+    const meter = (idProfesional, dayKey, time) => {
       if (idProfesional == null || dayKey == null || !time) return;
       const bs = snap[idProfesional] ?? (snap[idProfesional] = {});
       bs[dayKey] = [...(bs[dayKey] ?? []), time];
@@ -256,8 +256,8 @@ function App() {
   const servicioActual = servicios.find((s) => s.id === servicioSeleccionado) ?? servicios[0] ?? null;
   const duracionServicioSeleccionado = Number(servicioActual?.durationMinutes) > 0 ? Number(servicioActual.durationMinutes) : 30;
   const diaSeleccionado = new Date(`${fechaSeleccionada}T00:00:00`);
-  const patronDiaSeleccionado = patronDelDia(diaSeleccionado);  
-  const fechaFormateada = formatoFecha(diaSeleccionado);     
+  const patronDiaSeleccionado = patronDelDia(diaSeleccionado);
+  const fechaFormateada = formatoFecha(diaSeleccionado);
   const diaActual = { id: patronDiaSeleccionado ?? 'dom', label: fechaFormateada.label, date: fechaFormateada.date };
   const horariosDelDia = patronDiaSeleccionado ? horariosDeLaSemana(horarioLaboral, profesionalSeleccionado, patronDiaSeleccionado, horariosFijos) : [];
   const horariosBloqueadosLocales = patronDiaSeleccionado ? [...(turnosOcupados[profesionalSeleccionado]?.[fechaSeleccionada] ?? []), ...bloqueosDeLaFecha(bloqueosPorFecha, profesionalSeleccionado, fechaSeleccionada, horariosDelDia)] : horariosDelDia;
@@ -273,13 +273,13 @@ function App() {
         if (intervalos.some((iv) => inicioSlot < iv.finMin && finSlot > iv.inicioMin)) ocupados.add(slot);
       });
     }
-    return [...ocupados];  
+    return [...ocupados];
   })();
   const horariosLibres = horariosDelDia.filter((s) => !horariosNoDisponibles.includes(s));
   useEffect(() => { if (horariosLibres.length === 0) { setHoraSeleccionada(''); return; } if (!horariosLibres.includes(horaSeleccionada)) setHoraSeleccionada(horariosLibres[0]); }, [horariosLibres, horaSeleccionada]);
   const horaEstaOcupada = horaSeleccionada ? horariosNoDisponibles.includes(horaSeleccionada) : true;
-  const esDomingoOLunes = esDiaCerrado(diaSeleccionado.getDay());  
-  const fueraDeRango = diaSeleccionado < calendarStart || diaSeleccionado > calendarEnd;  
+  const esDomingoOLunes = esDiaCerrado(diaSeleccionado.getDay());
+  const fueraDeRango = diaSeleccionado < calendarStart || diaSeleccionado > calendarEnd;
 
   const cambiarFechaCalendario = (nextDate) => {
     const nextDateObject = new Date(`${nextDate}T00:00:00`);
@@ -349,6 +349,10 @@ function App() {
   const crearCuenta = async (event) => {
     event.preventDefault(); const { nombre, apellido, email, telefono, password } = formularioRegistro;
     if (!nombre.trim() || !apellido.trim() || !email.trim() || !password.trim() || !telefono.trim()) { setAvisoAcceso({ type: 'error', message: 'Completá nombre, apellido, mail, contraseña y whatsapp para registrarte.' }); return; }
+    // el nombre y el apellido deben tener letras, no números
+    if (!/\p{L}/u.test(nombre) || /\d/.test(nombre)) { setAvisoAcceso({ type: 'error', message: 'El nombre debe contener letras y no números.' }); return; }
+    if (!/\p{L}/u.test(apellido) || /\d/.test(apellido)) { setAvisoAcceso({ type: 'error', message: 'El apellido debe contener letras y no números.' }); return; }
+    // el teléfono debe tener solo números (6 a 20 dígitos)
     if (!/^[0-9]{6,20}$/.test(telefono.trim())) { setAvisoAcceso({ type: 'error', message: 'El teléfono debe contener solo números (entre 6 y 20 dígitos).' }); return; }
     if (password.length < 8) { setAvisoAcceso({ type: 'error', message: 'La contraseña tiene que tener al menos 8 caracteres.' }); return; }
     try {
@@ -387,12 +391,15 @@ function App() {
   const registrarTurno = async (event) => {
     event.preventDefault();
     if (!nombreCliente.trim() || !telefonoCliente.trim()) { setAviso({ type: 'error', message: 'Completá tu nombre y teléfono para confirmar el turno.' }); return; }
+    // el nombre debe tener letras, no números
+    if (!/\p{L}/u.test(nombreCliente) || /\d/.test(nombreCliente)) { setAviso({ type: 'error', message: 'El nombre debe contener letras y no números.' }); return; }
+    // el teléfono debe tener solo números (6 a 20 dígitos)
     if (!/^[0-9]{6,20}$/.test(telefonoCliente.trim())) { setAviso({ type: 'error', message: 'El teléfono debe contener solo números (entre 6 y 20 dígitos).' }); return; }
     if (!currentUser?.idCliente) { setAviso({ type: 'error', message: 'Tu cuenta no está vinculada a un cliente de la base. Iniciá sesión con tu cuenta registrada.' }); return; }
     if (esDomingoOLunes) { setAviso({ type: 'error', message: 'No se pueden pedir turnos los domingos ni los lunes. Elegí de martes a sábado.' }); return; }
     if (fueraDeRango) { setAviso({ type: 'error', message: 'Solo se pueden pedir turnos desde hoy hasta dentro de un mes.' }); return; }
     if (!horaSeleccionada || horaEstaOcupada) { setAviso({ type: 'error', message: 'Elegí un horario disponible antes de confirmar.' }); return; }
-    if (enviando) return;  
+    if (enviando) return;
     try {
       setSubmitting(true);
       setAviso({ type: 'idle', message: 'Confirmando tu turno...' });
@@ -404,17 +411,17 @@ function App() {
       if (error?.status === 401) expulsarPorSesion();
       else setAviso({ type: 'error', message: error.message || 'Error al reservar el turno.' });
     }
-    finally { setSubmitting(false); }  
+    finally { setSubmitting(false); }
   };
 
-  const cantidadOcupados = horariosDelDia.length - horariosLibres.length;  
+  const cantidadOcupados = horariosDelDia.length - horariosLibres.length;
   const emailUsuario = currentUser?.email ?? '';
   const turnosDelUsuario = useMemo(
     () => turnosConfirmados.filter((b) => b.emailCliente === emailUsuario).slice().sort((l, r) => `${l.fecha}T${l.hora}`.localeCompare(`${r.fecha}T${r.hora}`)),
     [turnosConfirmados, emailUsuario]
   );
   const turnosPendientes = turnosDelUsuario.filter((b) => b.estado === 'Confirmado');
-  const turnosExpirados = turnosDelUsuario.filter((b) => b.estado === 'Expirado'); const proximosTurnos = turnosPendientes.slice(0, 3);  
+  const turnosExpirados = turnosDelUsuario.filter((b) => b.estado === 'Expirado'); const proximosTurnos = turnosPendientes.slice(0, 3);
 
   const anularTurno = async (bookingId) => {
     if (!window.confirm('¿Seguro que querés cancelar este turno?')) return;
@@ -444,9 +451,10 @@ function App() {
   const registrarProfesional = async (nombreCompleto, email, telefono) => {
     const { nombre, apellido } = dividirNombre(nombreCompleto);
     const tel = String(telefono ?? '').trim();
+    // el teléfono, si viene, debe tener solo números (6 a 20 dígitos)
     if (tel && !/^[0-9]{6,20}$/.test(tel)) return { ok: false, error: 'El teléfono debe contener solo números (entre 6 y 20 dígitos).' };
     try {
-      await crearProfesional({ nombre, apellido, email: email?.trim() || null, telefono: tel || null }, token);
+      await crearProfesional({ nombre, apellido, email: String(email ?? '').trim(), telefono: tel || null }, token);
       await cargarProfesionales();
       await cargarTodosProfesionales();
       return { ok: true };
@@ -455,9 +463,10 @@ function App() {
   const editarProfesional = async (id, nombreCompleto, email, telefono) => {
     const { nombre, apellido } = dividirNombre(nombreCompleto);
     const tel = String(telefono ?? '').trim();
+    // el teléfono, si viene, debe tener solo números (6 a 20 dígitos)
     if (tel && !/^[0-9]{6,20}$/.test(tel)) return { ok: false, error: 'El teléfono debe contener solo números (entre 6 y 20 dígitos).' };
     try {
-      await actualizarProfesional(id, { nombre, apellido, email: email?.trim() || null, telefono: tel || null }, token);
+      await actualizarProfesional(id, { nombre, apellido, email: String(email ?? '').trim(), telefono: tel || null }, token);
       await cargarProfesionales();
       await cargarTodosProfesionales();
       return { ok: true };
@@ -587,7 +596,7 @@ function App() {
         </p>
         {errorCarga && (
           <p style={{ color: 'var(--text-low)', fontSize: '0.92rem', margin: 0 }}>
-            No pudimos cargar la agenda. Podés reintentar o cerrar sesión e entrar de nuevo.
+            {/* BUSCAR TEXTO: No pudimos cargar la agenda. Podés reintentar o cerrar sesión e entrar de nuevo. · No pudimos cargar la agenda. Podes reintentar o cerrar sesion e entrar de nuevo. */}No pudimos cargar la agenda. Podés reintentar o cerrar sesión e entrar de nuevo.
           </p>
         )}
       </div>
@@ -598,14 +607,14 @@ function App() {
             onClick={() => { setErrorCarga(''); setIntentoRecarga((n) => n + 1); }}
             style={{ minHeight: '48px', padding: '0 1.6rem', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--gold-gradient)', color: '#241a08', fontWeight: 700, cursor: 'pointer' }}
           >
-            Reintentar
+            {/* BUSCAR BOTON: Reintentar · boton reintentar */}Reintentar
           </button>
           <button
             type="button"
             onClick={cerrarSesion}
             style={{ minHeight: '48px', padding: '0 1.6rem', borderRadius: 'var(--radius-sm)', background: 'var(--card-soft)', color: 'var(--text-hi)', border: '1px solid var(--line)', fontWeight: 600, cursor: 'pointer' }}
           >
-            Cerrar sesión
+            {/* BUSCAR BOTON: Cerrar sesión · Cerrar sesion · boton cerrar sesion */}Cerrar sesión
           </button>
         </div>
       )}
