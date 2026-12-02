@@ -42,7 +42,7 @@ function Horarios({ profesionales, bloqueosPorFecha, horarioLaboral, onGuardarBl
   const diaTomado = bloqueos.length > 0 && horariosDelDia.length > 0 && bloqueos.length === horariosDelDia.length; // verdadero si todos los horarios están bloqueados
 
   const actualizarRango = (day, idx, field, value) => setFormularioSemanal((p) => ({ ...p, [day]: { ...p[day], ranges: p[day].ranges.map((r, i) => (i === idx ? { ...r, [field]: value } : r)) } })); // cambia la entrada o salida de un rango
-  const toggleOff = (day) => setFormularioSemanal((p) => ({ ...p, [day]: { ...p[day], off: !p[day].off } })); // prende o apaga el día como descanso
+  const toggleOff = (day) => setFormularioSemanal((p) => { const off = !p[day].off; return { ...p, [day]: { ...p[day], off, ranges: off ? [{ in: '', out: '' }, { in: '', out: '' }] : p[day].ranges } }; }); // al marcar descanso, limpia las dos franjas
 
   const guardarSemanal = async () => { // valida y guarda el horario semanal
     const horarios = []; // lista de rangos a guardar
