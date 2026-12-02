@@ -57,11 +57,12 @@ const generarHorariosDelRango = (start, end) => { // genera los horarios entre d
 
 export const horariosDeLaSemana = (horarioLaboral, idProfesional, patronDia, horariosRespaldo) => { // horarios del d?a seg?n la base o el respaldo
   const diaJS = patronADia[patronDia] // n?mero de d?a en JS
-  const rows = (Array.isArray(horarioLaboral) ? horarioLaboral : []).filter((r) => // filtra las filas del profesional y del d?a
-    String(r.idProfesional) === String(idProfesional) && Number(r.diaSemana) === diaJS && // compara profesional y d?a
+  const rowsProfesional = (Array.isArray(horarioLaboral) ? horarioLaboral : []).filter((r) => // filas semanales del profesional
+    String(r.idProfesional) === String(idProfesional) && // compara profesional
     r.horaEntrada != null && r.horaSalida != null // y que tengan hora de entrada y salida
   )
-  if (rows.length === 0) return Array.isArray(horariosRespaldo) ? [...horariosRespaldo] : [] // si no hay filas, usa los horarios fijos
+  const rows = rowsProfesional.filter((r) => Number(r.diaSemana) === diaJS) // filas del día elegido
+  if (rows.length === 0) return rowsProfesional.length === 0 && Array.isArray(horariosRespaldo) ? [...horariosRespaldo] : [] // usa respaldo solo si no hay horario semanal configurado
   const ranges = rows.map((r) => ({ start: r.horaEntrada, end: r.horaSalida })) // arma los rangos entrada/salida
   return [...new Set(ranges.flatMap((r) => generarHorariosDelRango(r.start, r.end)))].sort() // genera, quita repetidos y ordena
 }

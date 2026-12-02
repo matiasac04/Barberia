@@ -104,8 +104,7 @@ function Admin({ todosProfesionales, profesionales, turnos, currentUser, bloqueo
     if (!formularioTurno.nombreCliente.trim() || !formularioTurno.telefonoCliente.trim()) { setAviso({ type: 'error', message: 'Completá nombre y celular del turno.' }); return; }  // valida nombre y celular
     if (!/\p{L}/u.test(formularioTurno.nombreCliente) || /\d/.test(formularioTurno.nombreCliente)) { setAviso({ type: 'error', message: 'El nombre del cliente debe contener letras y no números.' }); return; }  // valida que el nombre tenga letras
     if (!/^[0-9]{6,20}$/.test(formularioTurno.telefonoCliente.trim())) { setAviso({ type: 'error', message: 'El teléfono debe contener solo números (entre 6 y 20 dígitos).' }); return; }  // valida el teléfono
-    const ok = await onEditarTurno(turnoSeleccionadoId, formularioTurno);  // manda a editar el turno
-    setAviso(ok ? { type: 'success', message: 'Turno actualizado en la base de datos.' } : { type: 'error', message: 'No se pudo actualizar el turno. Revisá la conexión y que la sesión siga activa.' }); // avisa si se pudo o no
+    await onEditarTurno(turnoSeleccionadoId, formularioTurno);  // el handler muestra el aviso global del resultado
   };
   const turnoSeleccionado = turnos.find((b) => b.id === turnoSeleccionadoId) ?? turnos[0] ?? null;  // turno que se está editando
   const cargarProfesionalEnForm = (b) => setFormularioProfesional({ id: b.id, name: b.name, email: b.email ?? '', telefono: String(b.telefono ?? '').replace(/\D/g, '') });  // carga un profesional en el formulario para editarlo

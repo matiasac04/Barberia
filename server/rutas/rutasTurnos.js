@@ -91,18 +91,17 @@ const buscarSolapamiento = async (request, { idProfesional, fecha, horaInicio, h
 const slotsAtendiblesDelDia = async (db, idProfesional, diaSemana) => {  // define slotsAtendiblesDelDia
   const rows = await db.request()  // define rows
     .input("idProfesional", sql.Int, idProfesional)  // pasa el valor como parámetro idProfesional
-    .input("diaSemana", sql.Int, diaSemana)  // pasa el valor como parámetro diaSemana
 
     .query(`
-      SELECT CONVERT(varchar(5), horaEntrada, 108) AS horaEntrada,
+      SELECT diaSemana, CONVERT(varchar(5), horaEntrada, 108) AS horaEntrada,
              CONVERT(varchar(5), horaSalida, 108) AS horaSalida
       FROM HorarioLaboral
-      WHERE idProfesional = @idProfesional AND diaSemana = @diaSemana
-        AND horaEntrada IS NOT NULL AND horaSalida IS NOT NULL
+      WHERE idProfesional = @idProfesional AND horaEntrada IS NOT NULL AND horaSalida IS NOT NULL
     `);
-  if (rows.recordset.length === 0) return SLOTS_FALLBACK;  // si no encontró resultados
+  if (rows.recordset.length === 0) return SLOTS_FALLBACK;  // si el profesional no tiene horario semanal configurado
+  const rowsDelDia = rows.recordset.filter((r) => Number(r.diaSemana) === Number(diaSemana));  // filtra el día solicitado
   const slots = new Set();  // define slots
-  for (const r of rows.recordset) {  // recorre cada elemento
+  for (const r of rowsDelDia) {  // recorre las franjas del día
     const desde = aMinutos(r.horaEntrada), hasta = aMinutos(r.horaSalida);  // convierte entrada y salida a minutos
     if (hasta < desde) continue;  // si la franja está al revés
     for (let m = desde; m <= hasta; m += SLOTS_POR_DIA) slots.add(desdeMinutos(m));  // agrega los horarios de la franja cada 30 minutos
