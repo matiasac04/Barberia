@@ -43,7 +43,7 @@ function Agenda({ turnos, profesionales, etiquetasEstado, clasesEstado }) { // p
                   <div key={b.id} className="admin-row admin-booking-row">{/* fila del turno */}
                     <div>{/* datos del turno */}
                       <strong>{p?.name ?? `Profesional #${b.idProfesional}`}</strong>{/* nombre del profesional */}
-                      <span>{b.nombreCliente} · {b.nombreServicio} · {b.hora}</span>{/* cliente, servicio y hora */}
+                      <span>{b.nombreCliente} · {b.nombreServicio} · {b.hora} · Tel: {b.telefonoCliente}</span>{/* cliente, servicio y hora */}
                       <span className={`booking-status ${clasesEstado[b.estado] ?? 'status-cancelled'}`}>{etiquetasEstado[b.estado] ?? b.estado}</span>{/* estado con su clase y etiqueta */}
                     </div>
                     <div className="admin-row-actions">{/* precio del servicio */}

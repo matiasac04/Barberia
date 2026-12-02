@@ -55,7 +55,7 @@ function Turnos({ profesionales, formularioTurno, etiquetasEstado, clasesEstado,
           <div key={b.id} className="admin-row admin-booking-row">{/* fila del turno */}
             <div>{/* datos del turno */}
               <strong>{b.nombreCliente}</strong>{/* nombre del cliente */}
-              <span>{b.nombreProfesional} · {b.nombreServicio} · {b.fecha} · {b.hora}</span>{/* profesional, servicio, fecha y hora */}
+              <span>{b.nombreProfesional} · {b.nombreServicio} · {b.fecha} · {b.hora} · Tel: {b.telefonoCliente}</span>{/* profesional, servicio, fecha y hora */}
               <span className={`booking-status ${clasesEstado[b.estado] ?? 'status-cancelled'}`}>{etiquetasEstado[b.estado] ?? b.estado}</span>{/* estado con su clase y etiqueta */}
             </div>
             <div className="admin-row-actions">{/* botones de la fila */}
