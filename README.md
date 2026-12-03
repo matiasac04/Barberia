@@ -42,16 +42,16 @@ curl.exe http://localhost:3000/servicios   # debe devolver JSON con los servicio
 
 ### Variables de entorno
 
-Ninguna credencial está en el repo: los `.env` están en `.gitignore`. Hay plantillas sin valores reales en [`.env.example`](.env.example) y [`server/.env.example`](server/.env.example): copialas y completalas.
+Los archivos `.env` están ignorados por Git y este repo no incluye plantillas `.env.example`. Creá los archivos indicados abajo con tus propios valores; no los subas al repo. El script de Somee también contiene una cuenta de demostración: no la uses fuera de una demo sin cambiarla (ver [Base de datos](#8-base-de-datos)).
 
-`mi-barberia/.env` (frontend):
+`.env` (frontend, en la raíz del repo):
 
 ```dotenv
 VITE_API_URL=http://localhost:3000
 VITE_GOOGLE_CLIENT_ID=<el-mismo-client-id>.apps.googleusercontent.com
 ```
 
-`mi-barberia/server/.env` (backend):
+`server/.env` (backend):
 
 ```dotenv
 PORT=3000
@@ -68,7 +68,7 @@ GMAIL_APP_PASS=<contraseña-de-aplicación-de-gmail>
 
 **El `GOOGLE_CLIENT_ID` debe ser el mismo en los dos archivos.** Si falta, el botón sigue visible pero avisa que Google no está configurado: nunca simula un ingreso. El *Client secret* de Google no se usa ni se guarda.
 
-En Vercel se cargan las mismas variables en cada proyecto (front: `VITE_*`; back: el resto). Las `VITE_*` se inyectan en el build, así que cambiarlas exige un redeploy. La guía completa quedó en la carpeta de estudio (`E:\Estudiar_PP2\GOOGLE_LOGIN.md`).
+En Vercel se cargan las mismas variables en cada proyecto (front: `VITE_*`; back: el resto). Las `VITE_*` se inyectan en el build, así que cambiarlas exige un redeploy. La guía local de Google Cloud está fuera de este repositorio y no se distribuye con él.
 
 ---
 
@@ -211,10 +211,9 @@ Los scripts en `BD/` crean el esquema: `Cliente`, `Administrador`, `Profesional`
 - `Cliente.email` es **único**: por eso el login con Google no necesitó columnas nuevas.
 - `Turno.horaFin` es una columna calculada: `horaInicio + duracionReal`, así que nunca se desincroniza del servicio.
 - `Turno.estado`: `Confirmado` (default), `Completado`, `NoSePresento`, `Cancelado`. Cancelar **no borra** la fila, libera el horario.
-- Los `CHECK` de longitud, estado, precio y duración están en los scripts. **No se agregó `CHECK` de teléfono** porque hay filas históricas inválidas en la base real; la API sí lo valida.
+- Los scripts incluyen `CHECK` de longitud, estado, precio, duración y teléfono. La API también valida el teléfono. El proyecto no ejecutó `ALTER TABLE` en la base en vivo, así que no se puede asumir que esas restricciones estén aplicadas allí; revisá los datos históricos antes de agregarlas.
 - Los índices recomendados al final del script vienen comentados: conviene revisar duplicados antes de crear el índice único de slot.
-- `turnosbarberia.somee.sql` siembra un administrador **de demostración** con contraseña provisoria en texto plano; el backend la convierte a hash en el primer login. Cambiala antes de usar la app fuera de la demo.
-- Los cambios de este proyecto **no ejecutaron `ALTER TABLE` en la base en vivo**: los `CHECK` nuevos quedaron solo en los scripts.
+- `turnosbarberia.somee.sql` siembra una cuenta de administrador **de demostración** con contraseña provisoria en texto plano; el backend la convierte a hash en el primer login. Cambiá la contraseña antes de usar la app fuera de la demo.
 
 ---
 
@@ -226,8 +225,15 @@ Los scripts en `BD/` crean el esquema: `Cliente`, `Administrador`, `Profesional`
 - Disponibilidad = horario del profesional − turnos ocupados − bloqueos − horarios ya pasados de hoy.
 - Cancelar o reprogramar requiere **más de 24 h** de antelación **para el cliente**; el administrador puede hacerlo sin ese límite para corregir la agenda. La UI del cliente oculta el botón cuando no se cumple el plazo.
 - Anti doble-reserva: la ocupación se chequea y el `INSERT` se hace dentro de una transacción `SERIALIZABLE`.
-- Las reglas se validan en el front **y** en el back, para que no se salteen llamando la API a mano.
+- Las reglas principales se validan en el front y en el back. Hay excepciones conocidas en la API que se detallan abajo; no tomes la interfaz como única defensa.
 - Los IDs (`1e2`, `0x10` son inválidos), fechas, horas, emails, teléfonos, precios y duraciones se validan antes de tocar la base.
+
+### Limitaciones funcionales conocidas
+
+- Los servicios aceptan duraciones de 1 a 480 minutos, pero la reserva exige que la hora de fin coincida con la grilla de 30 minutos. Duraciones como 45 minutos pueden ser rechazadas aunque el horario alcance.
+- El backend comprueba el bloqueo de la hora de inicio, no todos los bloques que abarca un servicio largo. La interfaz los filtra, pero la API debe reforzar esa comprobación.
+- En la edición de turnos, la regla de 24 horas se aplica cuando cambia la fecha o la hora; cambios de servicio o profesional enviados directamente a la API no siguen el mismo control.
+- Si falla una consulta de disponibilidad que no sea un `401`, la interfaz puede conservar datos anteriores. La reserva se valida de nuevo en el backend, pero la lista de horarios podría estar desactualizada.
 
 ---
 
@@ -257,9 +263,9 @@ Cada push a `main` despliega ambos. El repo es público a propósito (plan Hobby
 
 ## 12. Material de estudio
 
-Los comentarios largos de "cómo funciona cada cosa" se movieron a `E:\Estudiar_PP2`: hay un `.md` por archivo fuente (por ejemplo `App.jsx.md` explica `src/App.jsx`, `rutasTurnos.js.md` explica `server/rutas/rutasTurnos.js`) y un `README.md` con el orden de lectura. El código del repo quedó con comentarios cortos y normales.
+Hay material de estudio adicional en una carpeta local externa, que no forma parte de este repositorio ni está disponible para otros clones. La documentación mantenida en el repo está en los archivos enlazados abajo.
 
-Dentro del repo, para profundizar: [`RESUMEN.md`](RESUMEN.md) y [`AGENTS.md`](AGENTS.md). La guía de Google está en la carpeta de estudio (`E:\Estudiar_PP2\GOOGLE_LOGIN.md`).
+Dentro del repo, para profundizar: [`RESUMEN.md`](RESUMEN.md) y [`AGENTS.md`](AGENTS.md).
 
 ---
 
@@ -270,7 +276,7 @@ Dentro del repo, para profundizar: [`RESUMEN.md`](RESUMEN.md) y [`AGENTS.md`](AG
 | La app no carga datos | Backend apagado o `VITE_API_URL` mal cargado (reiniciá Vite). |
 | `401` al entrar | Token vencido (1 h) o `JWT_SECRET` distinto entre arranques. |
 | `429` | Rate limit: 300/15 min global o 20/15 min en auth. |
-| El botón de Google avisa que falta configuración (o la consola muestra `GSI_LOGGER: origin not allowed`) | Falta `VITE_GOOGLE_CLIENT_ID` o `http://localhost:5173` no está en **Orígenes JavaScript autorizados** del Client ID en Google Cloud (ver `E:\Estudiar_PP2\GOOGLE_LOGIN.md`, paso 5). Si ya está, confirmá que es **el mismo Client ID** que usa la app, que el cliente es de tipo **Aplicación web** y que el origen no tiene barra final ni `/*`. |
+| El botón de Google avisa que falta configuración (o la consola muestra `GSI_LOGGER: origin not allowed`) | Falta `VITE_GOOGLE_CLIENT_ID` o `http://localhost:5173` no está en **Orígenes JavaScript autorizados** del Client ID en Google Cloud. Confirmá que es **el mismo Client ID** que usa la app, que el cliente es de tipo **Aplicación web** y que el origen no tiene barra final ni `/*`. |
 | `503` en `/auth/google` | Falta `GOOGLE_CLIENT_ID` en `server/.env`. |
 | El mail de recuperación no llega | Revisá `GMAIL_USER`, `GMAIL_APP_PASS` y la carpeta de spam. |
 | Un horario aparece ocupado y no hay turno | Puede ser un bloqueo del admin (`hora = NULL` significa día completo). |

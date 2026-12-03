@@ -103,11 +103,11 @@ Para el login con Google **no hicieron falta columnas nuevas**: se busca o crea 
 
 - **Domingo y lunes cerrado** (`esDiaCerrado`).
 - **Ventana de reservas**: desde hoy hasta **hoy + 30 días**.
-- **Turnos de 30 minutos**; la barbería atiende de **09:00-12:00 y 15:00-17:00** (almuerzo sin turnos).
+- **Grilla de inicio cada 30 minutos**; los servicios admiten duraciones de 1 a 480 minutos. La barbería atiende de **09:00-12:00 y 15:00-17:00** (almuerzo sin turnos).
 - **Disponibilidad** = horario del profesional − (turnos ocupados + bloqueos + horarios de hoy ya pasados).
 - **Cancelar/reprogramar** solo con **> 24 h** de antelación para el cliente; el admin puede hacerlo sin ese plazo para corregir la agenda.
-- Reglas validadas **en el frontend Y en el backend** (para que no se salteen llamando la API a mano).
-- **Teléfono**: solo dígitos, entre **6 y 20** (sin `+`, espacios ni guiones). Se valida en el **frontend**, en la **API** y con un `CHECK` en **SQL Server**.
+- Las reglas principales se validan en el frontend y el backend. Hay excepciones pendientes: duraciones que no terminan en la grilla de 30 minutos pueden ser rechazadas; la API comprueba bloqueos por hora de inicio, no todo el intervalo; y el control de 24 horas en `PATCH /turnos/:id` no cubre cambios de servicio o profesional.
+- **Teléfono**: solo dígitos, entre **6 y 20** (sin `+`, espacios ni guiones). Se valida en el **frontend**, la **API** y los scripts SQL; no se confirmó que los `CHECK` estén aplicados en la base en vivo.
 - **Anti doble-reserva**: chequeo de ocupación + INSERT dentro de una **transacción SQL `SERIALIZABLE`** (evita que dos clientes tomen el mismo horario a la vez).
 - **Horario de respaldo**: si un profesional no tiene `HorarioLaboral` cargado, se usan los horarios de `semilla.js`.
 
@@ -133,7 +133,7 @@ Para el login con Google **no hicieron falta columnas nuevas**: se busca o crea 
 - **Problema real resuelto - pool de conexiones**: la base en la nube tarda ~2,4 s en conectar y corta conexiones inactivas; se resuelve con pool + ping cada 5 s + promesa compartida (`reconociendo`) para que 6 requests paralelos usen **una sola** conexión.
 - **Carga inicial en paralelo** con `Promise.allSettled` (si una request falla, las demás igual cargan) y botón de **Reintentar**.
 - **Auto-refresco** de "Mis turnos" cada 20 s y al volver a la pestaña.
-- **Login con Google**: implementado de verdad (botón oficial de GIS + verificación del ID token en el backend). El Client ID ya está cargado en `VITE_GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_ID` en local y en ambos proyectos de Vercel. Guía completa en la carpeta de estudio (`E:\Estudiar_PP2\GOOGLE_LOGIN.md`).
+- **Login con Google**: implementado (botón oficial de GIS + verificación del ID token en el backend). El Client ID se configura en `VITE_GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_ID`. La guía local de configuración está fuera del repositorio y no se distribuye con él.
 - **Deploy**: frontend y backend en Vercel conectados por Git; cada push a `main` despliega ambos. Repo **público** a propósito (plan Hobby).
 
 ---
@@ -147,7 +147,7 @@ npm install; npm run dev        # http://localhost:5173
 # Backend (otra terminal)
 cd server; npm install; npm start   # http://localhost:3000
 ```
-Requiere SQL Server accesible y `server/.env` con las credenciales. Para Google, además, `VITE_GOOGLE_CLIENT_ID` en `.env` y `GOOGLE_CLIENT_ID` en `server/.env` (mismo valor; ver `E:\Estudiar_PP2\GOOGLE_LOGIN.md`). `npm run lint` corre oxlint; no hay tests.
+Requiere SQL Server accesible y `server/.env` con las credenciales. Para Google, además, `VITE_GOOGLE_CLIENT_ID` en `.env` y `GOOGLE_CLIENT_ID` en `server/.env` (mismo valor). `npm run lint` corre oxlint; no hay tests automatizados.
 
 ---
 
